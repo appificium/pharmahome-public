@@ -8,22 +8,76 @@ progetto [Supabase](https://supabase.com), separato da quello degli altri.
 Nessuna chiave API di terze parti è richiesta e nessuna foto viene inviata a
 servizi di intelligenza artificiale.
 
+## Primo avvio: setup guidato
+
+Al primo avvio, se non è collegato nessun database, l'app mostra una
+schermata di setup guidata:
+
+1. Crea un progetto Supabase gratuito su [database.new](https://database.new).
+2. Nel **SQL Editor** del progetto esegui `supabase/install.sql`
+   (l'app offre un pulsante per copiarlo).
+3. In **Project Settings > API** copia **Project URL** e **anon public key**
+   e incollali nel setup. Non usare mai la `service_role` key.
+4. Premi **Testa connessione**: l'app verifica progetto, chiave e tabelle,
+   poi salva la configurazione solo nel browser (localStorage).
+
+Per cambiare o scollegare il database: menu impostazioni > **Cambia
+database**, oppure apri l'app con `?setup=1`.
+
+In alternativa per sviluppatori, la configurazione può arrivare da variabili
+build-time `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (vedi
+`.env.example`); la configurazione salvata dal setup guidato ha precedenza.
+
 ## Avvio locale
 
 Prerequisiti: Node.js.
-
-1. Crea un progetto Supabase e prepara il database seguendo
-   `GUIDE_SUPABASE.md` (script in `supabase/install.sql`, bozza in evoluzione).
-2. Copia `.env.example` in `.env` e inserisci URL e anon key del **tuo**
-   progetto Supabase.
-3. Installa le dipendenze e avvia:
 
 ```bash
 npm install
 npm run dev
 ```
 
+Poi segui il setup guidato nel browser.
+
+## Deploy su VPS (Docker + Caddy)
+
+```bash
+docker compose up -d --build
+```
+
+Il `docker-compose.yml` non pubblica porte: il container sta sulla rete
+Docker esterna `shared-network`, la stessa del reverse proxy Caddy.
+Esempio di blocco Caddy con basic auth e header di sicurezza (sostituisci
+dominio e hash; genera l'hash con `caddy hash-password`, non committarlo):
+
+```caddyfile
+pharmahome.example.com {
+        basic_auth {
+                dario <hash-bcrypt>
+        }
+        header {
+                Strict-Transport-Security "max-age=31536000; includeSubDomains"
+                X-Content-Type-Options "nosniff"
+                Referrer-Policy "same-origin"
+                Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+                X-Frame-Options "DENY"
+        }
+        header -Server
+        reverse_proxy pharmahome_app:80
+}
+```
+
+Nota: gli header vanno in un blocco immediato, senza `defer` e senza
+cancellazioni nello stesso blocco, altrimenti non compaiono sulla risposta
+401 della basic auth.
+
+Ricordati anche, nella dashboard Supabase del progetto collegato:
+Authentication > URL Configuration con Site URL e Redirect URLs sul dominio
+dell'app, e conferma email secondo le tue preferenze.
+
 ## Sicurezza
 
 Vedi `SECURITY_ALERT.md` per lo stato delle correzioni e i passi manuali
-ancora aperti prima di una pubblicazione.
+ancora aperti prima di una pubblicazione. Lo script
+`supabase/install.sql` è una bozza da collaudare su staging prima dell'uso
+reale.

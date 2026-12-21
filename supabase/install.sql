@@ -145,6 +145,31 @@ as $$
   );
 $$;
 
+-- Lookup minimo username -> id per aggiungere membri a una casa.
+-- security definer perché le RLS su app_users espongono solo sé stessi e
+-- i co-membri: senza questa funzione un invitato non ancora membro sarebbe
+-- invisibile. Espone SOLO id e username, mai email o altri dati, ed è
+-- eseguibile solo da utenti autenticati.
+-- TODO (fase successiva): inviti con accettazione (tabella house_invites
+-- + RPC accetta/rifiuta) invece dell'aggiunta diretta per username, anche
+-- per ridurre l'enumerazione degli username.
+create or replace function public.lookup_user_by_username(p_username text)
+returns table (id uuid, username text)
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select u.id, u.username
+  from public.app_users u
+  where u.username = p_username
+  limit 1;
+$$;
+
+revoke all on function public.lookup_user_by_username(text) from public;
+revoke all on function public.lookup_user_by_username(text) from anon;
+grant execute on function public.lookup_user_by_username(text) to authenticated;
+
 -- Profilo automatico alla registrazione (Supabase Auth).
 -- TODO: gestire username già preso con messaggio chiaro invece di far
 -- fallire la registrazione; valutare inviti via email/link al posto
@@ -308,14 +333,60 @@ create policy "medicine_catalog_select_authenticated"
   using (true);
 
 -- ----------------------------------------------------------------------------
+-- Privilegi (GRANT)
+-- ----------------------------------------------------------------------------
+-- Le RLS decidono quali righe sono visibili, ma servono anche i privilegi
+-- di tabella: li dichiariamo esplicitamente invece di affidarsi ai default
+-- del progetto. L'anonimo non ha alcun privilegio sui dati: il test di
+-- connessione del setup guidato lo rileva come "tabelle presenti".
+revoke all on all tables in schema public from anon;
+revoke all on function public.is_house_member(uuid) from public;
+revoke all on function public.is_house_owner(uuid) from public;
+grant execute on function public.is_house_member(uuid) to authenticated;
+grant execute on function public.is_house_owner(uuid) to authenticated;
+
+grant select, insert, update on public.app_users to authenticated;
+grant select, insert, update, delete on public.houses to authenticated;
+grant select, insert, delete on public.house_members to authenticated;
+grant select, insert, update, delete on public.medicines to authenticated;
+grant select, insert, delete on public.waste_records to authenticated;
+grant select on public.medicine_catalog to authenticated;
+-- Nota: nessun grant DELETE su app_users (cancellazione account via Edge
+-- Function con service_role, fase successiva) e nessun grant di scrittura
+-- su medicine_catalog (scriverà solo l'import AIFA con service_role).
+
+-- ----------------------------------------------------------------------------
+-- Verifica post-installazione (query di controllo, da eseguire a mano)
+-- ----------------------------------------------------------------------------
+-- 1) Le 6 tabelle esistono e hanno RLS attiva (atteso: 6 righe, true):
+--    select relname, relrowsecurity from pg_class
+--    where relnamespace = 'public'::regnamespace and relkind = 'r'
+--    order by relname;
+-- 2) Le policy sono solo per authenticated (atteso: nessuna riga con
+--    roles contenente anon o public):
+--    select tablename, policyname, roles, cmd from pg_policies
+--    where schemaname = 'public' order by tablename, cmd;
+-- 3) La RPC di lookup esiste ed è eseguibile solo da authenticated:
+--    select proname from pg_proc
+--    where pronamespace = 'public'::regnamespace
+--      and proname = 'lookup_user_by_username';
+-- 4) Test funzionale: registra un utente dall'app, crea una casa,
+--    aggiungi un farmaco; registra un secondo utente e verifica che non
+--    veda la casa del primo finché non viene aggiunto come membro.
+-- 5) Impostazioni Auth consigliate (dashboard > Authentication):
+--    Site URL e Redirect URLs sul dominio dell'app, conferma email
+--    attiva, lunghezza minima password adeguata. Il login Google non è
+--    mostrato dall'app: va configurato sul proprio progetto prima di
+--    riabilitarlo nel codice.
+
+-- ----------------------------------------------------------------------------
 -- TODO aperti prima di considerarlo lo script di installazione definitivo
 -- ----------------------------------------------------------------------------
 -- [ ] Verificare struttura reale di waste_records e medicine_catalog.
 -- [ ] Test RLS con tre attori: anonimo, utente A (casa 1), utente B
 --     (casa 2): CRUD incrociati devono essere rifiutati.
--- [ ] Impostazioni Auth consigliate da documentare nella guida:
---     conferma email attiva, lunghezza minima password, redirect URL
---     ristretti, eventuale captcha.
+-- [ ] Impostazioni Auth da verificare sul progetto di staging
+--     (vedi sezione Verifica qui sopra), eventuale captcha.
 -- [ ] Tabella aifa_medicines + import catalogo AIFA.
 -- [ ] Inviti con accettazione; cancellazione account via Edge Function;
 --     foto su Storage privato.
