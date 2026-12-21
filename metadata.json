@@ -1,0 +1,7 @@
+{
+  "name": "PharmaHome",
+  "description": "Gestione intelligente dell'armadietto dei medicinali. Tieni traccia di scadenze, utilizzi e inventario.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
