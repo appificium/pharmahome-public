@@ -1,0 +1,17 @@
+# PharmaHome — demo su VPS dietro Caddy.
+# Il container non pubblica porte: è raggiungibile solo dalla rete Docker
+# condivisa con Caddy (shared-network), come FabaTools dopo il contenimento.
+# Per debug locale si può scommentare la riga ports (solo localhost).
+services:
+  pharmahome:
+    build: .
+    container_name: pharmahome_app
+    restart: unless-stopped
+    # ports:
+    #   - "127.0.0.1:8080:80"
+    networks:
+      - shared-network
+
+networks:
+  shared-network:
+    external: true

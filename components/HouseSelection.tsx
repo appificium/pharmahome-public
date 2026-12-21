@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { House, SubscriptionTier } from '../types';
-import { getHousesForUser, createHouse, deleteHouse, updateHouse, getUserProfile, updateUserTier, deleteUserAccount } from '../services/storage';
-import { Home, Plus, Loader2, Trash2, Edit2, Check, X, Crown, Zap, Settings, LogOut, AlertTriangle, FileText, Shield, Languages } from 'lucide-react';
-import SubscriptionModal from './SubscriptionModal';
+import { House } from '../types';
+import { getHousesForUser, createHouse, deleteHouse, updateHouse, deleteUserAccount } from '../services/storage';
+import { Home, Plus, Loader2, Trash2, Edit2, Check, X, Settings, LogOut, AlertTriangle, FileText, Shield, Languages, Database } from 'lucide-react';
 import LegalModal, { LegalDocType } from './LegalModal';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../services/supabaseClient';
@@ -19,8 +18,6 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
     const [isLoading, setIsLoading] = useState(true);
     const [isCreating, setIsCreating] = useState(false);
     const [newHouseName, setNewHouseName] = useState('');
-    const [userTier, setUserTier] = useState<SubscriptionTier>(SubscriptionTier.FREE);
-    const [isSubscriptionModalOpen, setIsSubscriptionModalOpen] = useState(false);
     const [isDeleteAccountModalOpen, setIsDeleteAccountModalOpen] = useState(false);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [deleteEmailConfirmation, setDeleteEmailConfirmation] = useState('');
@@ -41,18 +38,12 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
 
     useEffect(() => {
         loadHouses();
-        loadUserProfile();
         fetchUserEmail();
     }, [userId]);
 
     const fetchUserEmail = async () => {
         const { data: { user } } = await supabase.auth.getUser();
         setUserEmail(user?.email ?? null);
-    };
-
-    const loadUserProfile = async () => {
-        const profile = await getUserProfile(userId);
-        if (profile) setUserTier(profile.subscriptionTier);
     };
 
     const loadHouses = async () => {
@@ -70,12 +61,6 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
     const handleCreateHouse = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!newHouseName.trim()) return;
-
-        // Limit Check: Free and Plus users max 1 house
-        if ((userTier === SubscriptionTier.FREE || userTier === SubscriptionTier.PLUS) && houses.length >= 1) {
-            setIsSubscriptionModalOpen(true);
-            return;
-        }
 
         try {
             const house = await createHouse(newHouseName, userId);
@@ -155,27 +140,15 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
                                     ></div>
                                     <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl shadow-2xl border border-gray-100 p-2 z-50 animate-in fade-in slide-in-from-top-2">
 
-                                        {/* Subscription Section inside Dropdown */}
+                                        {/* Database collegato (self-hosted) */}
                                         <div className="bg-gray-50 rounded-lg p-3 mb-2 border border-gray-100">
-                                            <div className="flex items-center justify-between mb-2">
-                                                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{t('house_selection.your_plan')}</span>
-                                                {userTier === SubscriptionTier.FAMILY ? <Crown size={14} className="text-teal-500" /> :
-                                                    userTier === SubscriptionTier.PLUS ? <Zap size={14} className="text-blue-500" /> : null}
-                                            </div>
-                                            <div className="text-gray-800 font-bold mb-2 flex items-center gap-2">
-                                                {userTier}
-                                                {userTier === SubscriptionTier.FREE && (
-                                                    <span className="text-xs font-normal text-orange-500 bg-orange-50 px-2 py-0.5 rounded-full border border-orange-100">Base</span>
-                                                )}
-                                            </div>
+                                            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Database</div>
+                                            <p className="text-xs text-gray-500 mb-2">I dati sono sul progetto Supabase collegato in questo browser.</p>
                                             <button
-                                                onClick={() => {
-                                                    setIsSettingsOpen(false);
-                                                    setIsSubscriptionModalOpen(true);
-                                                }}
-                                                className="w-full py-1.5 bg-teal-600 text-white text-xs font-bold rounded-md hover:bg-teal-700 transition"
+                                                onClick={() => { window.location.href = `${window.location.pathname}?setup=1`; }}
+                                                className="w-full py-1.5 bg-teal-600 text-white text-xs font-bold rounded-md hover:bg-teal-700 transition flex items-center justify-center gap-2"
                                             >
-                                                {userTier === SubscriptionTier.FAMILY ? t('house_selection.manage_plan') : t('house_selection.upgrade_plan')}
+                                                <Database size={14} /> Cambia database
                                             </button>
                                         </div>
 
@@ -252,19 +225,6 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
                     </div>
                 </div>
             </header>
-
-            <SubscriptionModal
-                isOpen={isSubscriptionModalOpen}
-                onClose={() => setIsSubscriptionModalOpen(false)}
-                currentTier={userTier}
-                onUpgrade={async (tier) => {
-                    if (confirm(`Confermi l'upgrade a ${tier}?`)) {
-                        await updateUserTier(userId, tier);
-                        await loadUserProfile();
-                        setIsSubscriptionModalOpen(false);
-                    }
-                }}
-            />
 
             <main className="flex-1 p-6 overflow-y-auto">
                 {isLoading ? (

@@ -1,16 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Medicine, ViewState, ScanResult, SortOption, CATEGORIES, QUANTITY_TYPES, House, SubscriptionTier } from './types';
-import { getMedicines, saveMedicine, deleteMedicine, updateMedicine, addMemberToHouse, getHouseMembers, removeMemberFromHouse, getUserProfile, updateUserTier, signOutUser, updatePassword } from './services/storage';
+import { Medicine, ViewState, ScanResult, SortOption, CATEGORIES, QUANTITY_TYPES, House } from './types';
+import { getMedicines, saveMedicine, deleteMedicine, updateMedicine, addMemberToHouse, getHouseMembers, removeMemberFromHouse, signOutUser, updatePassword } from './services/storage';
 import { isExpiringSoon, compareDates } from './services/utils';
 import MedicineCard from './components/MedicineCard';
 import AddMedicineForm from './components/AddMedicineForm';
 import Camera from './components/Camera';
 import Login from './components/Login';
 import HouseSelection from './components/HouseSelection';
-import SubscriptionModal from './components/SubscriptionModal';
-import { Plus, Search, Camera as CameraIcon, Pill, AlertCircle, Filter, LogOut, Users, ArrowLeft, UserPlus, Crown, Lock, FileText, Download, Bell, Trash2, BarChart3, Clock } from 'lucide-react';
+import SetupWizard from './components/SetupWizard';
+import { Plus, Search, Camera as CameraIcon, Pill, AlertCircle, Filter, LogOut, Users, ArrowLeft, UserPlus, Download, Lock, Trash2, BarChart3, Clock } from 'lucide-react';
 
-import { supabase } from './services/supabaseClient'; // Import supabase
+import { supabase, isSupabaseConfigured } from './services/supabaseClient';
 import { requestNotificationPermission, sendLocalNotification } from './services/notifications';
 import { useTranslation } from 'react-i18next';
 import { RemovalReason, WasteRecord } from './types';
@@ -20,8 +20,11 @@ const App: React.FC = () => {
   const { t } = useTranslation();
   const [userId, setUserId] = useState<string | null>(null);
 
+  const forceSetup = new URLSearchParams(window.location.search).get('setup') === '1';
+
   // Clean up: Check Supabase session on load
   useEffect(() => {
+    if (!isSupabaseConfigured) return;
     supabase.auth.getSession()
       .then(({ data: { session } }) => {
         setUserId(session?.user.id ?? null);
@@ -51,7 +54,6 @@ const App: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [scannedData, setScannedData] = useState<ScanResult | null>(null);
   const [editingMedicine, setEditingMedicine] = useState<Medicine | null>(null);
-  const [isSubscriptionModalOpen, setIsSubscriptionModalOpen] = useState(false);
 
   // Filters
   const [showFilters, setShowFilters] = useState(false);
@@ -74,13 +76,9 @@ const App: React.FC = () => {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [wasteRecords, setWasteRecords] = useState<WasteRecord[]>([]);
 
-  // Subscription
-  const [userTier, setUserTier] = useState<SubscriptionTier>(SubscriptionTier.FREE);
-
   useEffect(() => {
     if (userId && selectedHouse) {
       loadMedicines();
-      loadUserProfile();
       loadMembers();
       loadWasteRecords();
       checkExpiringSoon();
@@ -90,17 +88,6 @@ const App: React.FC = () => {
       setWasteRecords([]);
     }
   }, [userId, selectedHouse]);
-
-  const loadUserProfile = async () => {
-    if (!userId) return;
-    try {
-      const profile = await getUserProfile(userId);
-      if (profile) setUserTier(profile.subscriptionTier);
-    } catch (error) {
-      console.error("Failed to load user profile:", error);
-      // Don't show alert, use default FREE tier
-    }
-  };
 
   const loadMedicines = async () => {
     if (!selectedHouse) return;
@@ -136,8 +123,6 @@ const App: React.FC = () => {
 
   const checkExpiringSoon = async () => {
     if (!userId || !selectedHouse) return;
-    if (userTier === SubscriptionTier.FREE) return;
-
     const hasPermission = await requestNotificationPermission();
     if (!hasPermission) return;
 
@@ -251,11 +236,6 @@ const App: React.FC = () => {
   const handleCapture = (base64: string) => {
     // La foto viene allegata al nuovo farmaco; i dati si inseriscono a mano
     // (in futuro: precompilazione da barcode/catalogo AIFA, senza AI).
-    if (userTier === SubscriptionTier.FREE) {
-      setIsSubscriptionModalOpen(true);
-      setViewState(ViewState.LIST);
-      return;
-    }
     setScannedData({
       name: '',
       description: '',
@@ -270,19 +250,9 @@ const App: React.FC = () => {
     setViewState(ViewState.ADD);
   };
 
-  const getMaxMedicines = () => {
-    // Free: 10, Paid (Plus/Family): Unlimited
-    return userTier === SubscriptionTier.FREE ? 10 : Infinity;
-  };
-
   const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedHouse || !memberUsername.trim()) return;
-
-    if (userTier !== SubscriptionTier.FAMILY) {
-      setIsSubscriptionModalOpen(true);
-      return;
-    }
 
     const success = await addMemberToHouse(selectedHouse.id, memberUsername);
     if (success) {
@@ -295,11 +265,6 @@ const App: React.FC = () => {
   };
 
   const handleExport = () => {
-    if (userTier !== SubscriptionTier.FAMILY) {
-      setIsSubscriptionModalOpen(true);
-      return;
-    }
-
     if (medicines.length === 0) {
       alert(t('app.no_export_data'));
       return;
@@ -345,6 +310,10 @@ const App: React.FC = () => {
     }
   };
 
+
+  if (!isSupabaseConfigured || forceSetup) {
+    return <SetupWizard canCancel={isSupabaseConfigured && forceSetup} />;
+  }
 
   if (!userId) {
     return <Login onLogin={handleLogin} />;
@@ -401,10 +370,10 @@ const App: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={handleExport}
-              className={`p-2 rounded-full transition-colors ${userTier === SubscriptionTier.FAMILY ? 'text-teal-600 hover:bg-teal-50' : 'text-gray-300 hover:text-gray-400'}`}
-              title={userTier === SubscriptionTier.FAMILY ? t('app.export_csv') : t('app.export_family_only')}
+              className="p-2 rounded-full transition-colors text-teal-600 hover:bg-teal-50"
+              title={t('app.export_csv')}
             >
-              {userTier === SubscriptionTier.FAMILY ? <Download size={20} /> : <FileText size={20} className="opacity-50" />}
+              <Download size={20} />
             </button>
             <button
               onClick={() => {
@@ -687,25 +656,15 @@ const App: React.FC = () => {
       {viewState === ViewState.LIST && !isHistoryOpen && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-4 bg-white/90 backdrop-blur-md p-2 rounded-full shadow-xl border border-gray-200 z-40">
           <button
-            onClick={() => {
-              if (userTier === SubscriptionTier.FREE) {
-                setIsSubscriptionModalOpen(true);
-                return;
-              }
-              setViewState(ViewState.SCAN);
-            }}
-            className={`flex items-center gap-2 px-5 py-3 ${userTier === SubscriptionTier.FREE ? 'bg-gray-400' : 'bg-teal-600'} text-white rounded-full font-semibold shadow-lg hover:bg-teal-700 hover:scale-105 transition-all active:scale-95`}
+            onClick={() => setViewState(ViewState.SCAN)}
+            className="flex items-center gap-2 px-5 py-3 bg-teal-600 text-white rounded-full font-semibold shadow-lg hover:bg-teal-700 hover:scale-105 transition-all active:scale-95"
           >
-            {userTier === SubscriptionTier.FREE ? <Lock size={20} /> : <CameraIcon size={20} />}
+            <CameraIcon size={20} />
             <span>{t('app.scan')}</span>
           </button>
           <div className="w-px h-8 bg-gray-300"></div>
           <button
             onClick={() => {
-              if (medicines.length >= getMaxMedicines()) {
-                setIsSubscriptionModalOpen(true);
-                return;
-              }
               setScannedData(null);
               setEditingMedicine(null);
               setViewState(ViewState.ADD);
@@ -713,24 +672,11 @@ const App: React.FC = () => {
             className="p-3 bg-white text-gray-600 rounded-full hover:bg-gray-100 transition-colors"
             title="Aggiungi manualmente"
           >
-            {medicines.length >= getMaxMedicines() ? <Lock size={24} className="text-orange-500" /> : <Plus size={24} />}
+            <Plus size={24} />
           </button>
         </div>
       )}
 
-
-      <SubscriptionModal
-        isOpen={isSubscriptionModalOpen}
-        onClose={() => setIsSubscriptionModalOpen(false)}
-        currentTier={userTier}
-        onUpgrade={async (tier) => {
-          if (confirm(`Confermi l'upgrade a ${tier}?`)) {
-            await updateUserTier(userId!, tier);
-            await loadUserProfile();
-            setIsSubscriptionModalOpen(false);
-          }
-        }}
-      />
 
       {/* Removal Reason Modal */}
       {isRemovalModalOpen && medicineToRemove && (
