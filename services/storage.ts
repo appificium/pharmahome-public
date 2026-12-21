@@ -1,9 +1,7 @@
-import { Medicine, House, HouseMember, UserProfile, SubscriptionTier, WasteRecord, RemovalReason, MedicineCatalogItem } from '../types';
+import { Medicine, House, HouseMember, UserProfile, WasteRecord, RemovalReason, MedicineCatalogItem } from '../types';
 import { supabase } from './supabaseClient';
 
-const USE_SUPABASE = true;
-
-// --- User & Subscriptions ---
+// --- Utente (Supabase Auth) ---
 
 export const signUpUser = async (email: string, password: string, username: string): Promise<{ user: any, error: any }> => {
   // 1. Sign up with Supabase Auth
@@ -38,15 +36,6 @@ export const resetPasswordRequest = async (email: string) => {
   });
 };
 
-export const signInWithGoogle = async () => {
-  return await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: {
-      redirectTo: window.location.origin,
-    },
-  });
-};
-
 export const signOutUser = async () => {
   return await supabase.auth.signOut();
 };
@@ -56,29 +45,14 @@ export const updatePassword = async (password: string) => {
 };
 
 export const getUserProfile = async (userId: string): Promise<UserProfile | null> => {
-  // ... keep existing code
   const { data, error } = await supabase
     .from('app_users')
-    .select('id, username, subscription_tier')
+    .select('id, username')
     .eq('id', userId)
     .single();
 
   if (error || !data) return null;
-
-  return {
-    id: data.id,
-    username: data.username,
-    subscriptionTier: (data.subscription_tier as SubscriptionTier) || SubscriptionTier.FREE
-  };
-};
-
-export const updateUserTier = async (userId: string, tier: SubscriptionTier): Promise<void> => {
-  const { error } = await supabase
-    .from('app_users')
-    .update({ subscription_tier: tier })
-    .eq('id', userId);
-
-  if (error) throw error;
+  return { id: data.id, username: data.username };
 };
 
 export const deleteUserAccount = async (userId: string): Promise<void> => {
@@ -156,12 +130,12 @@ export const createHouse = async (name: string, userId: string): Promise<House |
 };
 
 export const addMemberToHouse = async (houseId: string, usernameToAdd: string): Promise<boolean> => {
-  // 1. Find user by username
+  // 1. Lookup username -> id tramite RPC security definer: le RLS su
+  // app_users non espongono gli utenti non ancora membri della casa.
+  // TODO: inviti con accettazione (house_invites) in una fase successiva.
   const { data: userData, error: userError } = await supabase
-    .from('app_users')
-    .select('id')
-    .eq('username', usernameToAdd)
-    .single();
+    .rpc('lookup_user_by_username', { p_username: usernameToAdd.trim() })
+    .maybeSingle();
 
   if (userError || !userData) {
     console.error("User not found");
@@ -171,7 +145,7 @@ export const addMemberToHouse = async (houseId: string, usernameToAdd: string): 
   // 2. Add to house_members
   const { error: memberError } = await supabase
     .from('house_members')
-    .insert({ house_id: houseId, user_id: userData.id });
+    .insert({ house_id: houseId, user_id: (userData as { id: string }).id });
 
   if (memberError) {
     // Ignore duplicate key error nicely?

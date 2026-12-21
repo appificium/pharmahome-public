@@ -1,30 +1,38 @@
-# Guida Integrazione Supabase per PharmaHome
+# Guida: collega il tuo Supabase a PharmaHome
 
-## 1. Crea il Progetto su Supabase
+PharmaHome è self-hosted: i dati stanno sul **tuo** progetto Supabase.
+La strada consigliata è il setup guidato in-app al primo avvio; questa
+guida riassume gli stessi passi.
+
+## 1. Crea il progetto
 1. Vai su [database.new](https://database.new) e crea un nuovo progetto.
 2. Attendi che il database sia pronto.
 
-## 2. Esegui lo Script SQL
-1. Vai alla sezione **SQL Editor** nella dashboard di Supabase.
-2. Incolla il contenuto del file `supabase/install.sql` (bozza: leggi le note in testa al file prima di eseguirla).
-3. Clicca su **RUN**.
+## 2. Prepara le tabelle
+1. Nella dashboard Supabase apri **SQL Editor**.
+2. Incolla il contenuto di `supabase/install.sql` (nel setup guidato c'è un
+   pulsante per copiarlo) e premi **RUN**.
+3. Lo script è una bozza in evoluzione: leggi le note in testa al file e la
+   sezione di verifica in fondo prima di usarlo con dati reali.
 
-## 3. Collega l'Applicazione
-1. Nella dashboard di Supabase, vai su **Project Settings** -> **API**.
-2. Copia **Project URL** e **anon public key**.
-3. Crea un file `.env` nella cartella principale del progetto (`pharmahome/.env`).
-4. Inserisci le chiavi copiando questo template:
+## 3. Collega l'app
+1. In **Project Settings > API** copia **Project URL** e **anon public key**
+   (publishable key nelle dashboard nuove). **Mai** la `service_role`.
+2. Incollali nel setup guidato dell'app e premi **Testa connessione**:
+   l'app distingue progetto irraggiungibile, chiave errata e tabelle
+   mancanti.
+3. Salva: la configurazione resta solo nel tuo browser. Per cambiarla:
+   impostazioni > **Cambia database**, oppure `?setup=1`.
 
-```env
-VITE_SUPABASE_URL=https://tuo-progetto.supabase.co
-VITE_SUPABASE_ANON_KEY=tua-chiave-anon-public
-```
+## 4. Impostazioni Auth consigliate
+Nella dashboard Supabase, Authentication:
+- URL Configuration: Site URL e Redirect URLs sul dominio dove gira l'app
+  (serve per conferma email e reset password).
+- Conferma email attiva e lunghezza minima password adeguata.
+- Il login Google non è mostrato dall'app: va configurato sul proprio
+  progetto prima di poterlo riabilitare nel codice.
 
-## 4. Avvia l'app
-
-```bash
-npm install
-npm run dev
-```
-
-Tutti i tuoi dati verranno salvati sul tuo progetto Supabase.
+## Alternativa sviluppatori: variabili build-time
+Copia `.env.example` in `.env` con URL e anon key del tuo progetto prima di
+`npm run dev` / build. La configurazione salvata dal setup guidato ha
+precedenza su queste variabili.

@@ -33,16 +33,9 @@ export interface HouseMemberDetail {
   joinedAt?: string;
 }
 
-export enum SubscriptionTier {
-  FREE = 'FREE',
-  PLUS = 'PLUS',
-  FAMILY = 'FAMILY'
-}
-
 export interface UserProfile {
   id: string;
   username: string;
-  subscriptionTier: SubscriptionTier;
 }
 
 export type ScanResult = Omit<Medicine, 'id' | 'addedAt'>;

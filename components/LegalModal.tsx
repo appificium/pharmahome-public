@@ -91,9 +91,9 @@ const LegalModal: React.FC<LegalModalProps> = ({ isOpen, onClose, type }) => {
                                 Sei responsabile della sicurezza del tuo account e di tutte le attività che avvengono sotto di esso. Ti impegni a utilizzare il servizio in conformità con tutte le leggi applicabili.
                             </p>
 
-                            <h3 className="text-lg font-bold text-gray-800">4. Piani e Pagamenti</h3>
+                            <h3 className="text-lg font-bold text-gray-800">4. Modello Self-Hosted</h3>
                             <p>
-                                PharmaHome offre piani gratuiti e a pagamento (Plus, Family). I pagamenti sono attualmente simulati a scopo dimostrativo. Nessun addebito reale verrà effettuato in questa versione dell'applicazione.
+                                PharmaHome è pensata per il self-hosting: ogni utente collega il proprio progetto Supabase e ne è responsabile, inclusi costi, backup e configurazione di sicurezza. Non sono previsti piani a pagamento in questa versione.
                             </p>
 
                             <h3 className="text-lg font-bold text-gray-800">5. Proprietà Intellettuale</h3>
