@@ -13,29 +13,61 @@ const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
 
   useEffect(() => {
     let stream: MediaStream | null = null;
+    let cancelled = false;
 
     const startCamera = async () => {
       try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new DOMException('getUserMedia non disponibile', 'NotSupportedError');
+        }
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'environment' } // Prefer back camera
         });
+        if (cancelled) {
+          // Smontato prima della risoluzione: ferma subito lo stream.
+          stream.getTracks().forEach(track => track.stop());
+          stream = null;
+          return;
+        }
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
         }
       } catch (err) {
-        setError('Impossibile accedere alla fotocamera.');
+        if (cancelled) return;
         console.error(err);
+        const name = err instanceof DOMException ? err.name : '';
+        if (name === 'NotAllowedError' || name === 'SecurityError') {
+          setError('Permesso fotocamera negato o bloccato dal sito (controlla il permesso del browser e che il server invii Permissions-Policy camera=(self)). Puoi caricare una foto dal dispositivo.');
+        } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+          setError('Nessuna fotocamera disponibile su questo dispositivo. Puoi caricare una foto dal dispositivo.');
+        } else if (name === 'NotReadableError') {
+          setError('Fotocamera occupata da un\'altra app. Chiudila e riprova, oppure carica una foto dal dispositivo.');
+        } else {
+          setError('Impossibile accedere alla fotocamera. Puoi caricare una foto dal dispositivo.');
+        }
       }
     };
 
     startCamera();
 
     return () => {
+      cancelled = true;
       if (stream) {
         stream.getTracks().forEach(track => track.stop());
       }
     };
   }, []);
+
+  const handleFileFallback = (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result ?? '');
+      const base64 = dataUrl.split(',')[1];
+      if (base64) onCapture(base64);
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleCapture = () => {
     if (videoRef.current && canvasRef.current) {
@@ -61,7 +93,19 @@ const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
       {error ? (
         <div className="text-white p-4 text-center">
             <p className="mb-4">{error}</p>
-            <button onClick={onClose} className="px-4 py-2 bg-gray-700 rounded">Chiudi</button>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <label className="px-4 py-2 bg-teal-600 rounded cursor-pointer">
+                Carica foto
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={(e) => handleFileFallback(e.target.files?.[0])}
+                />
+              </label>
+              <button onClick={onClose} className="px-4 py-2 bg-gray-700 rounded">Chiudi</button>
+            </div>
         </div>
       ) : (
         <>

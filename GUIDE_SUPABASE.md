@@ -16,8 +16,11 @@ guida riassume gli stessi passi.
    sezione di verifica in fondo prima di usarlo con dati reali.
 
 ## 3. Collega l'app
-1. In **Project Settings > API** copia **Project URL** e **anon public key**
-   (publishable key nelle dashboard nuove). **Mai** la `service_role`.
+1. In Supabase copia **Project URL** da **Settings > Data API** (forma
+   `https://<ref>.supabase.co`, senza `/rest/v1/`) e la chiave pubblica da
+   **Settings > API Keys**: **Publishable key** (`sb_publishable_...`) oppure
+   legacy **anon public** (View legacy API keys). **Mai** la `service_role`
+   o una chiave `sb_secret_...`.
 2. Incollali nel setup guidato dell'app e premi **Testa connessione**:
    l'app distingue progetto irraggiungibile, chiave errata e tabelle
    mancanti.
