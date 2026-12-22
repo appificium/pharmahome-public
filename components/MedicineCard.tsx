@@ -1,7 +1,8 @@
 import React from 'react';
 import { Medicine } from '../types';
 import { calculateDaysDifference, formatDate } from '../services/utils';
-import { Trash2, AlertTriangle, CheckCircle, Info, Plus, Minus, Pencil, Baby, MapPin, Image as ImageIcon } from 'lucide-react';
+import { Trash2, AlertTriangle, CheckCircle, Info, Plus, Minus, Pencil, Baby, MapPin, Image as ImageIcon, FileText } from 'lucide-react';
+import { safeLeafletUrl } from '../services/atc';
 import { useTranslation } from 'react-i18next';
 
 interface MedicineCardProps {
@@ -86,6 +87,16 @@ const MedicineCard: React.FC<MedicineCardProps> = ({ medicine, onDelete, onUpdat
                     <p className="text-gray-500 text-xs mb-2 line-clamp-2 leading-relaxed">
                         {medicine.description}
                     </p>
+                    {safeLeafletUrl(medicine.linkFi) && (
+                        <a
+                            href={safeLeafletUrl(medicine.linkFi)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 hover:text-teal-900 underline mb-2"
+                        >
+                            <FileText size={12} /> {t('medicine_form.leaflet')}
+                        </a>
+                    )}
 
                     {/* Tags & Location */}
                     <div className="flex flex-wrap items-center gap-2 mb-2">

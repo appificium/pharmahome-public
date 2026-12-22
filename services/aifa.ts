@@ -1,5 +1,6 @@
 import { AifaMedicine } from '../types';
 import { supabase } from './supabaseClient';
+import { atcTherapeuticClass } from './atc';
 
 // Accesso in sola lettura al catalogo AIFA (tabella aifa_medicines).
 // Il catalogo è facoltativo: viene popolato dall'utente con
@@ -118,9 +119,11 @@ export function aifaMedicineName(medicine: AifaMedicine): string {
   return name.trim().slice(0, 200);
 }
 
-/** Descrizione da precompilare: principio attivo + forma farmaceutica. */
+/** Descrizione da precompilare ("a cosa serve"): classe terapeutica
+ * dal codice ATC + principio attivo. Modificabile nel form; il testo
+ * già scritto dall'utente non viene mai sovrascritto. */
 export function aifaMedicineDescription(medicine: AifaMedicine): string {
-  return [medicine.principioAttivo, medicine.forma]
+  return [atcTherapeuticClass(medicine.codiceAtc), medicine.principioAttivo, medicine.forma]
     .filter((part): part is string => Boolean(part && part.trim()))
     .join(' · ')
     .slice(0, 500);

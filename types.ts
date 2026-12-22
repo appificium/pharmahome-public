@@ -15,6 +15,8 @@ export interface Medicine {
   aic?: string; // Codice AIC a 9 cifre (stringa: zero iniziale significativo)
   gtin?: string; // GTIN da DataMatrix (14 cifre) o EAN-13 retail (13 cifre)
   lotto?: string; // Lotto di produzione (AI 10 del DataMatrix o manuale)
+  codiceAtc?: string; // Codice ATC dal catalogo AIFA
+  linkFi?: string; // Link foglietto illustrativo AIFA (LINK_FI)
 }
 
 /**
