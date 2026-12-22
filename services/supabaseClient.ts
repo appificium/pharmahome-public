@@ -30,11 +30,13 @@ function decodeJwtRole(key: string): string | null {
 }
 
 export function validateSupabaseConfig(rawUrl: string, rawAnonKey: string): ConfigValidation {
-  const url = rawUrl.trim().replace(/\/+$/, '');
+  // Normalizza URL incollati dalla dashboard: rimuove path noti come
+  // /rest/v1/ o /auth/v1/ lasciando solo l'origine del progetto.
+  const url = rawUrl.trim().replace(/\/(rest|auth)\/v1\/?$/, '').replace(/\/+$/, '');
   const anonKey = rawAnonKey.trim();
 
   if (!url || !anonKey) {
-    return { ok: false, message: 'Inserisci sia Project URL sia anon public key.' };
+    return { ok: false, message: 'Inserisci sia Project URL sia chiave pubblica (publishable o anon public).' };
   }
 
   let parsed: URL;
@@ -69,20 +71,20 @@ export function validateSupabaseConfig(rawUrl: string, rawAnonKey: string): Conf
   if (role === 'service_role') {
     return {
       ok: false,
-      message: 'Hai incollato la service_role key: non usarla mai nel browser. Serve la anon public key.',
+      message: 'Hai incollato la service_role key: non usarla mai nel browser. Serve la chiave pubblica (publishable o anon public).',
     };
   }
   if (role && role !== 'anon') {
-    return { ok: false, message: 'La chiave incollata non è una anon public key.' };
+    return { ok: false, message: 'La chiave incollata non è una chiave pubblica (publishable o anon public).' };
   }
   if (!anonKey.startsWith('sb_publishable_') && !role) {
     return {
       ok: false,
-      message: 'Anon key non riconosciuta: copia la anon public key da Project Settings > API.',
+      message: 'Chiave non riconosciuta: copia la Publishable key (o la legacy anon public) da Settings > API Keys.',
     };
   }
   if (anonKey.length < 20) {
-    return { ok: false, message: 'Anon key troppo corta: controlla di averla copiata per intero.' };
+    return { ok: false, message: 'Chiave troppo corta: controlla di averla copiata per intero.' };
   }
 
   return { ok: true, url, anonKey };
@@ -144,10 +146,13 @@ export async function testSupabaseConnection(
   const validated = validateSupabaseConfig(rawUrl, rawAnonKey);
   if (validated.ok === false) return { ok: false, code: 'invalid-config', message: validated.message };
 
-  const headers = {
-    apikey: validated.anonKey,
-    Authorization: `Bearer ${validated.anonKey}`,
-  };
+  // Le nuove publishable key (sb_publishable_...) vanno solo nell'header
+  // apikey: non sono JWT e come Bearer possono essere rifiutate. La legacy
+  // anon JWT va invece in entrambi gli header.
+  const headers: Record<string, string> = { apikey: validated.anonKey };
+  if (!validated.anonKey.startsWith('sb_publishable_')) {
+    headers.Authorization = `Bearer ${validated.anonKey}`;
+  }
 
   try {
     const health = await fetchWithTimeout(`${validated.url}/auth/v1/health`, { headers });
@@ -155,7 +160,7 @@ export async function testSupabaseConnection(
       return {
         ok: false,
         code: 'invalid-key',
-        message: 'Il progetto risponde, ma la chiave non è accettata: ricopia la anon public key.',
+        message: 'Il progetto risponde, ma la chiave non è accettata: ricopia la chiave pubblica (publishable o anon public).',
       };
     }
     if (!health.ok) {
@@ -196,7 +201,7 @@ export async function testSupabaseConnection(
       return {
         ok: false,
         code: 'invalid-key',
-        message: 'Il progetto risponde, ma la chiave non è accettata: ricopia la anon public key.',
+        message: 'Il progetto risponde, ma la chiave non è accettata: ricopia la chiave pubblica (publishable o anon public).',
       };
     }
     return {

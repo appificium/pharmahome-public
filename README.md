@@ -16,8 +16,11 @@ schermata di setup guidata:
 1. Crea un progetto Supabase gratuito su [database.new](https://database.new).
 2. Nel **SQL Editor** del progetto esegui `supabase/install.sql`
    (l'app offre un pulsante per copiarlo).
-3. In **Project Settings > API** copia **Project URL** e **anon public key**
-   e incollali nel setup. Non usare mai la `service_role` key.
+3. In Supabase copia **Project URL** da **Settings > Data API** (forma
+   `https://<ref>.supabase.co`, senza `/rest/v1/`) e la chiave pubblica da
+   **Settings > API Keys**: **Publishable key** (`sb_publishable_...`) oppure
+   legacy **anon public**. Incollali nel setup. Non usare mai la
+   `service_role` o una chiave `sb_secret_...`.
 4. Premi **Testa connessione**: l'app verifica progetto, chiave e tabelle,
    poi salva la configurazione solo nel browser (localStorage).
 
@@ -70,6 +73,12 @@ pharmahome.example.com {
 Nota: gli header vanno in un blocco immediato, senza `defer` e senza
 cancellazioni nello stesso blocco, altrimenti non compaiono sulla risposta
 401 della basic auth.
+
+Attenzione a `Permissions-Policy`: deve restare `camera=(self)`. Con
+`camera=()` il browser blocca la fotocamera dell'app (foto confezione e, in
+futuro, scansione barcode) anche se l'utente concede il permesso; se Caddy e
+nginx impostano entrambi l'header, vince il valore più restrittivo. Lo
+stesso valore è già in `nginx.conf` nel container: tienili allineati.
 
 Ricordati anche, nella dashboard Supabase del progetto collegato:
 Authentication > URL Configuration con Site URL e Redirect URLs sul dominio
