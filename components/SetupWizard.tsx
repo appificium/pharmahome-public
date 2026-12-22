@@ -238,7 +238,7 @@ SUPABASE_SERVICE_ROLE_KEY=<service_role> \
 npm run import:aifa   # Italia AIFA, ~160.000 confezioni
 npm run import:ema    # Europa EMA, farmaci centralizzati
 npm run import:us-fda # USA openFDA NDC
-# Russia: nessun catalogo aperto verificato, inserimento manuale + GS1`}</pre>
+# Russia: nessun catalogo aperto verificato, inserimento manuale (DataMatrix RU = solo GTIN/seriale)`}</pre>
               <p className="text-gray-500 mt-2">
                 La chiave <strong>service_role</strong> (Settings &gt; API Keys) va usata <strong>solo in quel comando
                 da terminale</strong>, mai incollata qui nel browser. Senza import l'app funziona lo stesso:

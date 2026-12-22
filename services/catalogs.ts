@@ -52,7 +52,7 @@ export const CATALOG_DEFINITIONS: CatalogDefinition[] = [
     sourceUrl: 'https://grls.rosminzdrav.ru/',
     license: 'Nessun dataset aperto con licenza chiara verificato',
     status: 'manual-only',
-    note: 'Nessun bulk ufficiale scaricabile con GTIN verificato: inserimento manuale + scansione GS1 DataMatrix (scadenza/lotto) restano disponibili. Vedi README.',
+    note: 'Open data GRLS fermo al 2017, nessun bulk corrente con GTIN: inserimento manuale; DataMatrix Chestny ZNAK = solo GTIN/seriale, scadenza/lotto stampati da inserire a mano.',
   },
 ];
 

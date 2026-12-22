@@ -113,11 +113,14 @@ paese, più codice nazionale (AI 716 in Italia) o GTIN cercati nei
 cataloghi attivi. Il seriale (AI 21) non viene mai salvato.
 
 **Russia**: alla verifica del 22/12/2026 non esiste un equivalente russo
-del catalogo AIFA scaricabile ufficialmente con licenza chiara e GTIN per
-confezione. I farmaci russi si aggiungono quindi a mano (paese di origine
-"Russia" nel form) e la scansione DataMatrix GS1 precompila comunque
-scadenza e lotto. Se una fonte ufficiale praticabile emergerà, si aggiunge
-come gli altri cataloghi, senza cambiare schema.
+del catalogo AIFA: l'open data ufficiale GRLS è fermo al 2017, nessuna API
+o download corrente documentati, e le schede GRLS non contengono GTIN.
+I farmaci russi si aggiungono quindi a mano (paese di origine "Russia" nel
+form). Attenzione al DataMatrix Chestny ZNAK: contiene solo GTIN (AI 01) e
+seriale (AI 21), più chiave/crypto (AI 91/92, mai salvati); scadenza e
+lotto NON sono codificati, sono stampati in chiaro e vanno inseriti a
+mano. Se una fonte ufficiale praticabile emergerà, si aggiunge come gli
+altri cataloghi, senza cambiare schema.
 
 ### Aggiungere un catalogo paese (guida contributori)
 
