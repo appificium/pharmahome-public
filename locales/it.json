@@ -78,6 +78,7 @@
         "expiry_date": "Data Scadenza",
         "usage_label": "A cosa serve?",
         "usage_placeholder": "es. Per febbre e dolori lievi...",
+        "leaflet": "Foglietto illustrativo AIFA",
         "tags_label": "Tag (separati da virgola)",
         "tags_placeholder": "es. dolore, febbre, bambini",
         "update": "Aggiorna",

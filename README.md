@@ -74,6 +74,14 @@ Note sui codici:
   `supabase/install.sql` (idempotente, aggiunge tabella e colonne senza
   toccare i dati), poi l'import qui sopra.
 
+Dal catalogo, il campo "A cosa serve?" viene precompilato con la classe
+terapeutica ricavata dal codice ATC (classificazione OMS, nomi italiani
+dei gruppi come usati da AIFA; tabella statica in `services/atc.ts`) più
+il principio attivo, sempre modificabile: non è l'indicazione ufficiale,
+per la quale dal form e dalla scheda farmaco si apre il foglietto
+illustrativo AIFA (campo LINK_FI del catalogo, solo URL HTTPS su domini
+AIFA).
+
 Attribuzione: dati del catalogo da
 [AIFA — Agenzia Italiana del Farmaco](https://www.aifa.gov.it),
 fonte <https://drive.aifa.gov.it/farmaci/confezioni_fornitura.csv>,

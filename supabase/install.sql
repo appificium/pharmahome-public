@@ -37,7 +37,13 @@
 create extension if not exists pgcrypto;
 -- Ricerca testuale parziale (ILIKE '%...%') su denominazione/principio
 -- attivo del catalogo AIFA tramite indici trigram.
-create extension if not exists pg_trgm;
+-- Su Supabase le estensioni vivono nello schema extensions: senza
+-- qualifica l'indice trigram fallisce con errore 42704 (operator class
+-- "gin_trgm_ops" does not exist), collaudato sul demo il 22 dic 2026.
+-- Postgres non-Supabase: creare prima lo schema extensions oppure
+-- rimuovere "with schema extensions" e il prefisso extensions. dagli
+-- indici qui sotto.
+create extension if not exists pg_trgm with schema extensions;
 
 -- ----------------------------------------------------------------------------
 -- Tabelle
@@ -91,7 +97,11 @@ create table if not exists public.medicines (
   -- gtin: GTIN-14 da DataMatrix o EAN-13 retail. lotto: AI 10 o manuale.
   aic text check (aic ~ '^[0-9]{9}$'),
   gtin text check (gtin ~ '^[0-9]{13,14}$'),
-  lotto text check (char_length(lotto) <= 50)
+  lotto text check (char_length(lotto) <= 50),
+  -- Dal catalogo AIFA: codice ATC (classe terapeutica) e link al
+  -- foglietto illustrativo ufficiale.
+  codice_atc text check (char_length(codice_atc) <= 10),
+  link_fi text check (char_length(link_fi) <= 500)
 );
 
 -- Upgrade per installazioni esistenti (medicines già creata senza le
@@ -100,6 +110,8 @@ create table if not exists public.medicines (
 alter table public.medicines add column if not exists aic text check (aic ~ '^[0-9]{9}$');
 alter table public.medicines add column if not exists gtin text check (gtin ~ '^[0-9]{13,14}$');
 alter table public.medicines add column if not exists lotto text check (char_length(lotto) <= 50);
+alter table public.medicines add column if not exists codice_atc text check (char_length(codice_atc) <= 10);
+alter table public.medicines add column if not exists link_fi text check (char_length(link_fi) <= 500);
 
 -- TODO: waste_records e medicine_catalog esistono sul progetto attuale ma
 -- non hanno script nel repository. Le definizioni qui sotto sono dedotte
@@ -153,9 +165,9 @@ create table if not exists public.aifa_medicines (
 
 -- Autocomplete per nome commerciale e per principio attivo.
 create index if not exists aifa_medicines_denominazione_trgm_idx
-  on public.aifa_medicines using gin (denominazione gin_trgm_ops);
+  on public.aifa_medicines using gin (denominazione extensions.gin_trgm_ops);
 create index if not exists aifa_medicines_principio_attivo_trgm_idx
-  on public.aifa_medicines using gin (principio_attivo gin_trgm_ops);
+  on public.aifa_medicines using gin (principio_attivo extensions.gin_trgm_ops);
 
 -- ----------------------------------------------------------------------------
 -- Funzioni di supporto per le policy
