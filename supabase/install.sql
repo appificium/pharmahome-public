@@ -108,10 +108,14 @@ create table if not exists public.medicines (
 -- colonne barcode): rieseguire lo script le aggiunge. Su installazioni
 -- nuove questi alter sono no-op.
 alter table public.medicines add column if not exists aic text check (aic ~ '^[0-9]{9}$');
-alter table public.medicines add column if not exists gtin text check (gtin ~ '^[0-9]{13,14}$');
+alter table public.medicines add column if not exists gtin text check (gtin ~ '^[0-9]{12,14}$');
 alter table public.medicines add column if not exists lotto text check (char_length(lotto) <= 50);
 alter table public.medicines add column if not exists codice_atc text check (char_length(codice_atc) <= 10);
 alter table public.medicines add column if not exists link_fi text check (char_length(link_fi) <= 500);
+-- Origine catalogo/paese: farmaci di più paesi nella stessa casa.
+alter table public.medicines add column if not exists catalog_id text check (char_length(catalog_id) <= 30);
+alter table public.medicines add column if not exists country_code text check (char_length(country_code) <= 2);
+alter table public.medicines add column if not exists national_code text check (char_length(national_code) <= 60);
 
 -- TODO: waste_records e medicine_catalog esistono sul progetto attuale ma
 -- non hanno script nel repository. Le definizioni qui sotto sono dedotte
@@ -168,6 +172,76 @@ create index if not exists aifa_medicines_denominazione_trgm_idx
   on public.aifa_medicines using gin (denominazione extensions.gin_trgm_ops);
 create index if not exists aifa_medicines_principio_attivo_trgm_idx
   on public.aifa_medicines using gin (principio_attivo extensions.gin_trgm_ops);
+
+-- ----------------------------------------------------------------------------
+-- Multi-catalogo internazionale
+-- ----------------------------------------------------------------------------
+-- Più cataloghi attivi insieme (IT-AIFA, EU-EMA, US-FDA, ...), aggiungibili
+-- in un secondo momento: rieseguire questo script (idempotente) e lanciare
+-- lo script di import del catalogo dal terminale. Nessuna reinstallazione.
+-- aifa_medicines resta per compatibilità/rollback; la fonte di lettura del
+-- client è catalog_medicines.
+create table if not exists public.installed_catalogs (
+  catalog_id text primary key check (char_length(catalog_id) <= 30),
+  country_code text not null check (char_length(country_code) <= 2),
+  name text not null,
+  source_url text,
+  license text,
+  row_count integer,
+  imported_at timestamptz not null default now()
+);
+
+create table if not exists public.catalog_medicines (
+  catalog_id text not null references public.installed_catalogs (catalog_id) on delete cascade,
+  country_code text not null check (char_length(country_code) <= 2),
+  national_code text not null check (char_length(national_code) <= 60),
+  name text not null,
+  description text,
+  form text,
+  active_ingredient text,
+  holder text,
+  codice_atc text,
+  supply text,
+  leaflet_url text,
+  info_url text,
+  status text,
+  gtin text,
+  extra jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now(),
+  primary key (catalog_id, national_code)
+);
+create index if not exists catalog_medicines_name_trgm_idx
+  on public.catalog_medicines using gin (name extensions.gin_trgm_ops);
+create index if not exists catalog_medicines_ingredient_trgm_idx
+  on public.catalog_medicines using gin (active_ingredient extensions.gin_trgm_ops);
+create index if not exists catalog_medicines_gtin_idx
+  on public.catalog_medicines (gtin) where gtin is not null;
+
+-- Migrazione dati esistenti: catalogo AIFA già importato -> modello generico
+-- (idempotente, non cancella aifa_medicines né i farmaci dell'utente).
+insert into public.installed_catalogs (catalog_id, country_code, name, source_url, license, row_count)
+select 'IT-AIFA', 'IT', 'AIFA — confezioni farmaci',
+       'https://drive.aifa.gov.it/farmaci/confezioni_fornitura.csv',
+       'CC BY 4.0 (attribuzione AIFA)', count(*) from public.aifa_medicines
+having count(*) > 0
+on conflict (catalog_id) do update set row_count = excluded.row_count, imported_at = now();
+
+insert into public.catalog_medicines
+  (catalog_id, country_code, national_code, name, description, form,
+   active_ingredient, holder, codice_atc, supply, leaflet_url, info_url, status, updated_at)
+select 'IT-AIFA', 'IT', aic, denominazione, descrizione, forma,
+       principio_attivo, titolare, codice_atc, fornitura, link_fi, link_rcp, stato, updated_at
+from public.aifa_medicines
+on conflict (catalog_id, national_code) do update set
+  name = excluded.name, description = excluded.description, form = excluded.form,
+  active_ingredient = excluded.active_ingredient, holder = excluded.holder,
+  codice_atc = excluded.codice_atc, supply = excluded.supply,
+  leaflet_url = excluded.leaflet_url, info_url = excluded.info_url,
+  status = excluded.status, updated_at = excluded.updated_at;
+
+update public.medicines
+set catalog_id = 'IT-AIFA', country_code = 'IT', national_code = aic
+where aic is not null and catalog_id is null;
 
 -- ----------------------------------------------------------------------------
 -- Funzioni di supporto per le policy
@@ -270,6 +344,8 @@ alter table public.medicines enable row level security;
 alter table public.waste_records enable row level security;
 alter table public.medicine_catalog enable row level security;
 alter table public.aifa_medicines enable row level security;
+alter table public.installed_catalogs enable row level security;
+alter table public.catalog_medicines enable row level security;
 
 -- app_users: leggo il mio profilo e quelli dei co-membri delle mie case
 -- (serve per mostrare i nomi dei membri). Nessuna lettura pubblica.
@@ -399,6 +475,15 @@ create policy "aifa_medicines_select_authenticated"
   on public.aifa_medicines for select to authenticated
   using (true);
 
+-- Cataloghi generici: sola lettura per autenticati, scrive solo l'import
+-- con service_role dal terminale.
+drop policy if exists "installed_catalogs_select_authenticated" on public.installed_catalogs;
+create policy "installed_catalogs_select_authenticated"
+  on public.installed_catalogs for select to authenticated using (true);
+drop policy if exists "catalog_medicines_select_authenticated" on public.catalog_medicines;
+create policy "catalog_medicines_select_authenticated"
+  on public.catalog_medicines for select to authenticated using (true);
+
 -- ----------------------------------------------------------------------------
 -- Privilegi (GRANT)
 -- ----------------------------------------------------------------------------
@@ -427,6 +512,14 @@ revoke all on public.aifa_medicines from anon;
 revoke insert, update, delete, truncate, references, trigger
   on public.aifa_medicines from authenticated;
 grant select on public.aifa_medicines to authenticated;
+revoke all on public.installed_catalogs from anon;
+revoke all on public.catalog_medicines from anon;
+revoke insert, update, delete, truncate, references, trigger
+  on public.installed_catalogs from authenticated;
+revoke insert, update, delete, truncate, references, trigger
+  on public.catalog_medicines from authenticated;
+grant select on public.installed_catalogs to authenticated;
+grant select on public.catalog_medicines to authenticated;
 -- Nota: nessun grant DELETE su app_users (cancellazione account via Edge
 -- Function con service_role, fase successiva) e nessun grant di scrittura
 -- sui cataloghi (medicine_catalog deprecata, aifa_medicines da import).

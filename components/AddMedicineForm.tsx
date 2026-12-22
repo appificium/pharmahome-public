@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ScanResult, Medicine, CATEGORIES, QUANTITY_TYPES, AifaMedicine } from '../types';
+import { ScanResult, Medicine, CATEGORIES, QUANTITY_TYPES, CatalogMedicine } from '../types';
 import { v4 as uuidv4 } from 'uuid';
 import { Save, Baby, MapPin, Camera, ImagePlus, X, ScanBarcode, FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { searchAifaMedicines, getAifaByAic, aifaMedicineName, aifaMedicineDescription } from '../services/aifa';
+import { searchCatalogMedicines, getCatalogMedicine, getCatalogMedicineByGtin, catalogMedicineName, catalogMedicineDescription, catalogDefinition } from '../services/catalogs';
 import { parseBarcode, isValidAic } from '../services/barcode';
 import BarcodeScanner from './BarcodeScanner';
 import { safeLeafletUrl } from '../services/atc';
@@ -37,7 +37,10 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
   const [scanMessage, setScanMessage] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
   const [catalogNotice, setCatalogNotice] = useState('');
 
-  const [suggestions, setSuggestions] = useState<AifaMedicine[]>([]);
+  const [suggestions, setSuggestions] = useState<CatalogMedicine[]>([]);
+  const [catalogId, setCatalogId] = useState('');
+  const [countryCode, setCountryCode] = useState('');
+  const [nationalCode, setNationalCode] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const suggestionsRef = useRef<HTMLDivElement>(null);
@@ -59,6 +62,9 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
       setLotto(initialData.lotto || '');
       setCodiceAtc(initialData.codiceAtc || '');
       setLinkFi(initialData.linkFi || '');
+      setCatalogId(initialData.catalogId || '');
+      setCountryCode(initialData.countryCode || '');
+      setNationalCode(initialData.nationalCode || '');
     }
   }, [initialData]);
 
@@ -69,13 +75,13 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
     let cancelled = false;
     const timer = setTimeout(async () => {
       if (name.length >= 2 && !isEditing && showSuggestions) {
-        const result = await searchAifaMedicines(name);
+        const result = await searchCatalogMedicines(name);
         if (cancelled) return;
         setSuggestions(result.medicines);
         if (!result.catalogAvailable) {
-          setCatalogNotice('Catalogo AIFA non disponibile: riesegui supabase/install.sql e importa il catalogo (vedi README), oppure inserisci i dati a mano.');
+          setCatalogNotice('Cataloghi non disponibili: riesegui supabase/install.sql e importa almeno un catalogo (vedi README), oppure inserisci i dati a mano.');
         } else if (result.catalogEmpty) {
-          setCatalogNotice('Catalogo AIFA vuoto: importalo con npm run import:aifa (vedi README), oppure inserisci i dati a mano.');
+          setCatalogNotice('Nessun catalogo importato: importa AIFA, EMA o USA dal terminale (vedi README), oppure inserisci i dati a mano.');
         } else {
           setCatalogNotice('');
         }
@@ -112,52 +118,57 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
     }
   };
 
-  // Scansione da overlay: il form resta montato, i campi si precompilano.
+  const applyCatalogMedicine = (item: CatalogMedicine) => {
+    setName(catalogMedicineName(item));
+    setCatalogId(item.catalogId);
+    setCountryCode(item.countryCode);
+    setNationalCode(item.nationalCode);
+    if (item.catalogId === 'IT-AIFA') setAic(item.nationalCode);
+    setCodiceAtc(item.codiceAtc || '');
+    setLinkFi(safeLeafletUrl(item.leafletUrl) || item.infoUrl || '');
+    setDescription((current) => current.trim() ? current : catalogMedicineDescription(item));
+    setShowSuggestions(false);
+    setSuggestions([]);
+  };
+
+  // Scansione da overlay: instrada per formato.
+  // Code 32/AIC -> IT-AIFA; UPC-A/NDC -> US-FDA; DataMatrix GS1 ->
+  // scadenza/lotto universali + codice nazionale o GTIN nei cataloghi attivi.
   const handleScan = async (rawText: string) => {
     setScanOpen(false);
     const parsed = parseBarcode(rawText);
     if (parsed.format === 'unknown') {
-      setScanMessage({ kind: 'error', text: 'Codice non riconosciuto: riprova con il DataMatrix, il bollino o il codice a barre, oppure digita il codice AIC.' });
+      setScanMessage({ kind: 'error', text: 'Codice non riconosciuto: riprova con DataMatrix, bollino o codice a barre, oppure compila a mano.' });
       return;
     }
     if (parsed.aic) setAic(parsed.aic);
     if (parsed.gtin) setGtin(parsed.gtin);
     if (parsed.lotto) setLotto(parsed.lotto);
     if (parsed.expiryDate) setExpiryDate(parsed.expiryDate);
+    if (parsed.catalogId) setCatalogId(parsed.catalogId);
+    if (parsed.nationalCode) setNationalCode(parsed.nationalCode);
 
-    if (!parsed.aic) {
-      // EAN-13 / DataMatrix senza AI 716: il GTIN non contiene l'AIC,
-      // quindi nessun lookup automatico possibile.
-      setScanMessage({
-        kind: 'info',
-        text: 'Codice letto (GTIN salvato), ma senza codice AIC non posso risalire al farmaco dal catalogo AIFA: cerca il nome qui sopra o compila i dati a mano.',
-      });
-      return;
+    let medicine: CatalogMedicine | null = null;
+    if (parsed.catalogId && parsed.nationalCode) {
+      medicine = await getCatalogMedicine(parsed.catalogId, parsed.nationalCode);
     }
-
-    setScanMessage({ kind: 'info', text: 'Codice AIC letto: ricerca nel catalogo AIFA...' });
-    const lookup = await getAifaByAic(parsed.aic);
-    if (lookup.medicine) {
-      setName(aifaMedicineName(lookup.medicine));
-      setCodiceAtc(lookup.medicine.codiceAtc || '');
-      setLinkFi(safeLeafletUrl(lookup.medicine.linkFi) || '');
-      setShowSuggestions(false);
-      setDescription((current) => current.trim() ? current : aifaMedicineDescription(lookup.medicine!));
-      setScanMessage({ kind: 'info', text: 'Farmaco riconosciuto dal catalogo AIFA: controlla i dati e completa quantità e posizione.' });
-    } else if (!lookup.catalogAvailable) {
-      setScanMessage({
-        kind: 'error',
-        text: 'Catalogo AIFA non disponibile (tabella assente): ho precompilato AIC, lotto e scadenza letti dal codice; nome e descrizione vanno inseriti a mano. Per attivare il catalogo riesegui supabase/install.sql e importalo (vedi README).',
-      });
-    } else if (lookup.catalogEmpty) {
-      setScanMessage({
-        kind: 'error',
-        text: 'Catalogo AIFA vuoto (import non ancora eseguito): ho precompilato AIC, lotto e scadenza letti dal codice; nome e descrizione vanno inseriti a mano. Importa il catalogo con npm run import:aifa (vedi README).',
-      });
+    if (!medicine && parsed.ndcCandidates?.length) {
+      for (const candidate of parsed.ndcCandidates) {
+        medicine = await getCatalogMedicine('US-FDA', candidate);
+        if (medicine) break;
+      }
+    }
+    if (!medicine && parsed.gtin) {
+      medicine = await getCatalogMedicineByGtin(parsed.gtin);
+    }
+    if (medicine) {
+      applyCatalogMedicine(medicine);
+      const def = catalogDefinition(medicine.catalogId);
+      setScanMessage({ kind: 'info', text: `Farmaco riconosciuto (${def?.countryLabel ?? medicine.countryCode} · ${medicine.catalogId}): controlla i dati e completa quantità e posizione.` });
     } else {
       setScanMessage({
-        kind: 'error',
-        text: `Codice AIC ${parsed.aic} non trovato nel catalogo AIFA: ho precompilato AIC, lotto e scadenza; nome e descrizione vanno inseriti a mano.`,
+        kind: 'info',
+        text: 'Codice letto: ho precompilato codice, lotto e scadenza se presenti. Farmaco non trovato nei cataloghi attivi: cerca il nome qui sopra o compila a mano (per farmaci russi/esteri senza catalogo è normale).',
       });
     }
   };
@@ -227,7 +238,10 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
       gtin: trimmedGtin || undefined,
       lotto: lotto.trim().slice(0, 50) || undefined,
       codiceAtc: codiceAtc.trim().slice(0, 10) || undefined,
-      linkFi: safeLeafletUrl(linkFi)
+      linkFi: safeLeafletUrl(linkFi) || linkFi.trim().slice(0, 500) || undefined,
+      catalogId: catalogId || undefined,
+      countryCode: countryCode || undefined,
+      nationalCode: nationalCode.trim().slice(0, 60) || undefined
     };
 
     if (isEditing) {
@@ -337,26 +351,18 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
             >
               {suggestions.map((item) => (
                 <button
-                  key={item.aic}
+                  key={`${item.catalogId}-${item.nationalCode}`}
                   type="button"
                   className="w-full text-left px-4 py-3 hover:bg-teal-50 transition-colors border-b border-gray-50 last:border-0"
-                  onClick={() => {
-                    setName(aifaMedicineName(item));
-                    setAic(item.aic);
-                    setCodiceAtc(item.codiceAtc || '');
-                    setLinkFi(safeLeafletUrl(item.linkFi) || '');
-                    setDescription((current) => current.trim() ? current : aifaMedicineDescription(item));
-                    setShowSuggestions(false);
-                    setSuggestions([]);
-                  }}
+                  onClick={() => applyCatalogMedicine(item)}
                 >
-                  <div className="font-bold text-gray-800">{item.denominazione}</div>
-                  {(item.descrizione || item.principioAttivo) && (
+                  <div className="font-bold text-gray-800"><span className="text-[10px] align-middle bg-teal-100 text-teal-800 rounded px-1 py-0.5 mr-1">{item.countryCode}</span>{item.name}</div>
+                  {(item.description || item.activeIngredient) && (
                     <div className="text-xs text-gray-500">
-                      {[item.descrizione, item.principioAttivo].filter(Boolean).join(' · ')}
+                      {[item.description, item.activeIngredient].filter(Boolean).join(' · ')}
                     </div>
                   )}
-                  <div className="text-[10px] text-gray-400 uppercase font-semibold">AIC {item.aic}</div>
+                  <div className="text-[10px] text-gray-400 uppercase font-semibold">{item.catalogId} · {item.nationalCode}</div>
                 </button>
               ))}
             </div>
@@ -366,6 +372,19 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
         {catalogNotice && showSuggestions && (
           <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{catalogNotice}</p>
         )}
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Paese di origine</label>
+          <select className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none bg-white text-sm"
+            value={countryCode} onChange={(e) => setCountryCode(e.target.value)}>
+            <option value="">Non specificato</option>
+            <option value="IT">Italia</option>
+            <option value="EU">Europa (EMA)</option>
+            <option value="US">USA</option>
+            <option value="RU">Russia</option>
+            <option value="XX">Altro paese</option>
+          </select>
+        </div>
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">{t('medicine_form.location')}</label>

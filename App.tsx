@@ -6,7 +6,7 @@ import MedicineCard from './components/MedicineCard';
 import AddMedicineForm from './components/AddMedicineForm';
 import BarcodeScanner from './components/BarcodeScanner';
 import { parseBarcode } from './services/barcode';
-import { getAifaByAic, aifaMedicineName, aifaMedicineDescription } from './services/aifa';
+import { getCatalogMedicine, getCatalogMedicineByGtin, catalogMedicineName, catalogMedicineDescription } from './services/catalogs';
 import Login from './components/Login';
 import HouseSelection from './components/HouseSelection';
 import SetupWizard from './components/SetupWizard';
@@ -236,43 +236,44 @@ const App: React.FC = () => {
   };
 
   const handleBarcodeScan = async (rawText: string) => {
-    // Scansione codice confezione: DataMatrix GS1 / bollino Code 32 /
-    // EAN-13 / AIC manuale. Se c'è un AIC, lookup nel catalogo AIFA;
-    // la foto resta possibile dal form (carica foto).
+    // Scansione multi-catalogo: Code 32/AIC -> IT, UPC/NDC -> US,
+    // DataMatrix GS1 -> scadenza/lotto + codice nazionale/GTIN.
     const parsed = parseBarcode(rawText);
     const base: ScanResult = {
-      name: '',
-      description: '',
-      expiryDate: parsed.expiryDate ?? '',
-      tags: [],
-      quantity: 1,
-      quantityType: QUANTITY_TYPES[0],
-      category: CATEGORIES[CATEGORIES.length - 1],
-      isPediatric: false,
-      aic: parsed.aic,
-      gtin: parsed.gtin,
-      lotto: parsed.lotto,
+      name: '', description: '', expiryDate: parsed.expiryDate ?? '',
+      tags: [], quantity: 1, quantityType: QUANTITY_TYPES[0],
+      category: CATEGORIES[CATEGORIES.length - 1], isPediatric: false,
+      aic: parsed.aic, gtin: parsed.gtin, lotto: parsed.lotto,
+      catalogId: parsed.catalogId, nationalCode: parsed.nationalCode,
+      countryCode: parsed.catalogId === 'IT-AIFA' ? 'IT' : parsed.catalogId === 'US-FDA' ? 'US' : undefined,
     };
-
     if (parsed.format === 'unknown') {
       alert('Codice non riconosciuto: compila i dati a mano o riprova la scansione dal form.');
-    } else if (parsed.aic) {
-      const lookup = await getAifaByAic(parsed.aic);
-      if (lookup.medicine) {
-        base.name = aifaMedicineName(lookup.medicine);
-        base.description = aifaMedicineDescription(lookup.medicine);
-      } else if (!lookup.catalogAvailable) {
-        alert('Catalogo AIFA non disponibile (tabella assente): ho precompilato AIC, lotto e scadenza; nome e descrizione vanno inseriti a mano. Per attivare il catalogo riesegui supabase/install.sql e importalo (vedi README).');
-      } else if (lookup.catalogEmpty) {
-        alert('Catalogo AIFA vuoto (import non ancora eseguito): ho precompilato AIC, lotto e scadenza; nome e descrizione vanno inseriti a mano. Importa il catalogo con npm run import:aifa (vedi README).');
-      } else {
-        alert(`Codice AIC ${parsed.aic} non trovato nel catalogo AIFA: ho precompilato AIC, lotto e scadenza; nome e descrizione vanno inseriti a mano.`);
-      }
     } else {
-      // EAN-13 / DataMatrix senza AI 716: il GTIN non contiene l'AIC.
-      alert('Codice letto (GTIN salvato), ma senza codice AIC non posso risalire al farmaco dal catalogo AIFA: cerca il nome nel form o compila i dati a mano.');
+      let medicine = null;
+      if (parsed.catalogId && parsed.nationalCode) {
+        medicine = await getCatalogMedicine(parsed.catalogId, parsed.nationalCode);
+      }
+      if (!medicine && parsed.ndcCandidates?.length) {
+        for (const c of parsed.ndcCandidates) {
+          medicine = await getCatalogMedicine('US-FDA', c);
+          if (medicine) break;
+        }
+      }
+      if (!medicine && parsed.gtin) medicine = await getCatalogMedicineByGtin(parsed.gtin);
+      if (medicine) {
+        base.name = catalogMedicineName(medicine);
+        base.description = catalogMedicineDescription(medicine);
+        base.catalogId = medicine.catalogId;
+        base.countryCode = medicine.countryCode;
+        base.nationalCode = medicine.nationalCode;
+        base.codiceAtc = medicine.codiceAtc;
+        base.linkFi = medicine.leafletUrl || medicine.infoUrl;
+        if (medicine.catalogId === 'IT-AIFA') base.aic = medicine.nationalCode;
+      } else {
+        alert('Codice letto: ho precompilato codice, lotto e scadenza se presenti. Farmaco non trovato nei cataloghi attivi: cerca il nome nel form o compila a mano.');
+      }
     }
-
     setScannedData(base);
     setViewState(ViewState.ADD);
   };

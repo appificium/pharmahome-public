@@ -29,24 +29,24 @@ describe('Code 32', () => {
   });
 
   it('parseBarcode riconosce il bollino Code 32', () => {
-    expect(parseBarcode('0CSSBD')).toEqual({ aic: '012345676', format: 'code32' });
-    expect(parseBarcode('0cssbd')).toEqual({ aic: '012345676', format: 'code32' });
+    expect(parseBarcode('0CSSBD')).toEqual({ aic: '012345676', catalogId: 'IT-AIFA', nationalCode: '012345676', format: 'code32' });
+    expect(parseBarcode('0cssbd')).toEqual({ aic: '012345676', catalogId: 'IT-AIFA', nationalCode: '012345676', format: 'code32' });
   });
 
   it('parseBarcode riconosce A + 9 cifre con suffissi /E e /M', () => {
-    expect(parseBarcode('A012345676')).toEqual({ aic: '012345676', format: 'code32' });
-    expect(parseBarcode('A012345676/E')).toEqual({ aic: '012345676', format: 'code32' });
-    expect(parseBarcode('A012345676/M')).toEqual({ aic: '012345676', format: 'code32' });
+    expect(parseBarcode('A012345676')).toEqual({ aic: '012345676', catalogId: 'IT-AIFA', nationalCode: '012345676', format: 'code32' });
+    expect(parseBarcode('A012345676/E')).toEqual({ aic: '012345676', catalogId: 'IT-AIFA', nationalCode: '012345676', format: 'code32' });
+    expect(parseBarcode('A012345676/M')).toEqual({ aic: '012345676', catalogId: 'IT-AIFA', nationalCode: '012345676', format: 'code32' });
   });
 });
 
 describe('AIC manuale', () => {
   it('accetta 9 cifre valide', () => {
-    expect(parseBarcode('012345676')).toEqual({ aic: '012345676', format: 'aic-manuale' });
+    expect(parseBarcode('012345676')).toEqual({ aic: '012345676', catalogId: 'IT-AIFA', nationalCode: '012345676', format: 'aic-manuale' });
   });
 
   it('accetta 8 cifre riaggiungendo lo zero iniziale', () => {
-    expect(parseBarcode('12345676')).toEqual({ aic: '012345676', format: 'aic-manuale' });
+    expect(parseBarcode('12345676')).toEqual({ aic: '012345676', catalogId: 'IT-AIFA', nationalCode: '012345676', format: 'aic-manuale' });
   });
 
   it('rifiuta AIC con cifra di controllo errata', () => {
@@ -64,6 +64,8 @@ describe('DataMatrix GS1', () => {
       expiryDate: '2027-10-30',
       lotto: '112345678',
       aic: '098765432',
+      catalogId: 'IT-AIFA',
+      nationalCode: '098765432',
       format: 'datamatrix',
     });
     // Il seriale (AI 21) non deve mai essere restituito.
@@ -118,5 +120,26 @@ describe('input ignoto', () => {
     expect(parseBarcode('CIAO')).toEqual({ format: 'unknown' });
     expect(parseBarcode('https://example.com')).toEqual({ format: 'unknown' });
     expect(parseBarcode('12345')).toEqual({ format: 'unknown' });
+  });
+});
+
+import { normalizeNdc, ndcCandidatesFromUpc, parseBarcode as parseBarcodeIntl } from './barcode';
+
+describe('NDC / UPC-A (USA)', () => {
+  it('normalizza i formati NDC a 5-4-2', () => {
+    expect(normalizeNdc('1234-5678-90')).toBe('01234567890');
+    expect(normalizeNdc('12345-678-90')).toBe('12345067890');
+    expect(normalizeNdc('12345-6789-0')).toBe('12345678900');
+    expect(normalizeNdc('12345-6789-01')).toBe('12345678901');
+  });
+  it('UPC-A number system 3 genera candidati NDC', () => {
+    const candidates = ndcCandidatesFromUpc('312345678905');
+    expect(candidates).toContain('01234567890');
+    expect(candidates.length).toBe(3);
+  });
+  it('instrada NDC manuale verso US-FDA', () => {
+    const parsed = parseBarcodeIntl('12345-6789-01');
+    expect(parsed.catalogId).toBe('US-FDA');
+    expect(parsed.nationalCode).toBe('12345678901');
   });
 });

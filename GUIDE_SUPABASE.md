@@ -36,7 +36,7 @@ Nella dashboard Supabase, Authentication:
 - Il login Google non è mostrato dall'app: va configurato sul proprio
   progetto prima di poterlo riabilitare nel codice.
 
-## 5. Facoltativo: importa il catalogo farmaci AIFA
+## 5. Facoltativo: importa i cataloghi farmaci (più paesi insieme)
 Per riconoscere i farmaci dalla scansione barcode (DataMatrix GS1 con
 codice AIC in AI 716, bollino Code 32) e avere i suggerimenti sul nome,
 importa il catalogo ufficiale AIFA (~160.000 confezioni, CSV ~79 MB) dal
@@ -45,8 +45,16 @@ terminale, nella cartella del progetto, dopo il passo 2:
 ```bash
 SUPABASE_URL=https://<ref>.supabase.co \
 SUPABASE_SERVICE_ROLE_KEY=<service_role> \
-npm run import:aifa
+npm run import:aifa   # Italia AIFA
+npm run import:ema    # Europa EMA (centralizzati)
+npm run import:us-fda # USA openFDA NDC
 ```
+
+Puoi importare più cataloghi e aggiungerne altri in un secondo momento
+senza reinstallare: riesegui `install.sql` e lo script del nuovo catalogo,
+poi scegli i cataloghi attivi in impostazioni > Cataloghi farmaci.
+Russia: nessun catalogo aperto verificato, inserimento manuale +
+scansione GS1 (scadenza/lotto).
 
 La chiave `service_role` (o `sb_secret_...`) va usata **solo in quel
 comando da terminale**, mai nel browser. L'import è idempotente:
