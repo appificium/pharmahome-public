@@ -83,7 +83,16 @@
         "update": "Aggiorna",
         "photo": "Foto",
         "upload_photo": "Carica foto",
-        "remove_photo": "Rimuovi foto"
+        "remove_photo": "Rimuovi foto",
+        "aic": "Codice AIC",
+        "aic_placeholder": "9 cifre, es. 012345676",
+        "lotto": "Lotto",
+        "lotto_placeholder": "es. ABC123",
+        "gtin": "GTIN / EAN",
+        "gtin_placeholder": "13 o 14 cifre",
+        "scan_code": "Scansiona codice",
+        "aic_invalid": "Codice AIC non valido: servono 9 cifre con cifra di controllo corretta (oppure lascialo vuoto).",
+        "gtin_invalid": "GTIN non valido: servono 13 o 14 cifre (oppure lascialo vuoto)."
     },
     "categories": {
         "Antidolorifici/Antipiretici": "Antidolorifici/Antipiretici",

@@ -83,7 +83,16 @@
         "update": "Update",
         "photo": "Photo",
         "upload_photo": "Upload photo",
-        "remove_photo": "Remove photo"
+        "remove_photo": "Remove photo",
+        "aic": "AIC code",
+        "aic_placeholder": "9 digits, e.g. 012345676",
+        "lotto": "Batch",
+        "lotto_placeholder": "e.g. ABC123",
+        "gtin": "GTIN / EAN",
+        "gtin_placeholder": "13 or 14 digits",
+        "scan_code": "Scan code",
+        "aic_invalid": "Invalid AIC code: 9 digits with a correct check digit are required (or leave it empty).",
+        "gtin_invalid": "Invalid GTIN: 13 or 14 digits are required (or leave it empty)."
     },
     "categories": {
         "Antidolorifici/Antipiretici": "Painkillers/Antipyretics",

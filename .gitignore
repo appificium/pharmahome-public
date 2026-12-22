@@ -27,3 +27,6 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# Catalogo AIFA scaricato per l'import (79 MB, non committare)
+confezioni_fornitura.csv
