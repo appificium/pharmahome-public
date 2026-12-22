@@ -15,8 +15,11 @@ export interface Medicine {
   aic?: string; // Codice AIC a 9 cifre (stringa: zero iniziale significativo)
   gtin?: string; // GTIN da DataMatrix (14 cifre) o EAN-13 retail (13 cifre)
   lotto?: string; // Lotto di produzione (AI 10 del DataMatrix o manuale)
-  codiceAtc?: string; // Codice ATC dal catalogo AIFA
-  linkFi?: string; // Link foglietto illustrativo AIFA (LINK_FI)
+  codiceAtc?: string; // Codice ATC dal catalogo
+  linkFi?: string; // Link foglietto/scheda ufficiale
+  catalogId?: string; // Catalogo di origine, es. IT-AIFA, EU-EMA, US-FDA
+  countryCode?: string; // Paese di origine ISO 3166-1 alpha-2 (EU per EMA)
+  nationalCode?: string; // Codice nazionale nel catalogo (AIC, NDC, ...)
 }
 
 /**
@@ -118,3 +121,32 @@ export interface WasteRecord {
   houseId: string;
 }
 
+
+/** Voce generica di un catalogo farmaci nazionale/regionale. */
+export interface CatalogMedicine {
+  catalogId: string;
+  countryCode: string;
+  nationalCode: string;
+  name: string;
+  description?: string;
+  form?: string;
+  activeIngredient?: string;
+  holder?: string;
+  codiceAtc?: string;
+  supply?: string;
+  leafletUrl?: string;
+  infoUrl?: string;
+  status?: string;
+  gtin?: string;
+  updatedAt?: string;
+}
+
+export interface InstalledCatalog {
+  catalogId: string;
+  countryCode: string;
+  name: string;
+  sourceUrl?: string;
+  license?: string;
+  rowCount?: number;
+  importedAt?: string;
+}

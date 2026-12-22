@@ -236,7 +236,10 @@ export const getMedicines = async (houseId: string): Promise<Medicine[]> => {
     gtin: m.gtin ?? undefined,
     lotto: m.lotto ?? undefined,
     codiceAtc: m.codice_atc ?? undefined,
-    linkFi: m.link_fi ?? undefined
+    linkFi: m.link_fi ?? undefined,
+    catalogId: m.catalog_id ?? undefined,
+    countryCode: m.country_code ?? undefined,
+    nationalCode: m.national_code ?? undefined
   }));
 };
 
@@ -264,7 +267,10 @@ export const saveMedicine = async (medicine: Medicine): Promise<void> => {
     gtin: medicine.gtin || null,
     lotto: medicine.lotto || null,
     codice_atc: medicine.codiceAtc || null,
-    link_fi: medicine.linkFi || null
+    link_fi: medicine.linkFi || null,
+    catalog_id: medicine.catalogId || null,
+    country_code: medicine.countryCode || null,
+    national_code: medicine.nationalCode || null
   };
 
   const { error } = await supabase.from('medicines').insert(dbPayload);
@@ -289,7 +295,10 @@ export const updateMedicine = async (medicine: Medicine): Promise<void> => {
     gtin: medicine.gtin || null,
     lotto: medicine.lotto || null,
     codice_atc: medicine.codiceAtc || null,
-    link_fi: medicine.linkFi || null
+    link_fi: medicine.linkFi || null,
+    catalog_id: medicine.catalogId || null,
+    country_code: medicine.countryCode || null,
+    national_code: medicine.nationalCode || null
   };
 
   const { error } = await supabase

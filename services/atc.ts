@@ -273,7 +273,10 @@ export function safeLeafletUrl(linkFi?: string | null): string | undefined {
     const host = url.hostname.toLowerCase();
     const allowed =
       host === 'aifa.gov.it' || host.endsWith('.aifa.gov.it') ||
-      host === 'agenziafarmaco.gov.it' || host.endsWith('.agenziafarmaco.gov.it');
+      host === 'agenziafarmaco.gov.it' || host.endsWith('.agenziafarmaco.gov.it') ||
+      host === 'ema.europa.eu' || host.endsWith('.ema.europa.eu') ||
+      host === 'fda.gov' || host.endsWith('.fda.gov') ||
+      host === 'dailymed.nlm.nih.gov';
     return allowed ? url.toString() : undefined;
   } catch {
     return undefined;

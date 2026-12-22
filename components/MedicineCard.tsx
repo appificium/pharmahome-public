@@ -58,6 +58,9 @@ const MedicineCard: React.FC<MedicineCardProps> = ({ medicine, onDelete, onUpdat
                 <div>
                     <div className="flex justify-between items-start">
                         <div className="flex items-center gap-2 truncate">
+                            {medicine.countryCode && (
+                                <span className="flex-shrink-0 text-[10px] font-bold bg-teal-100 text-teal-800 rounded px-1 py-0.5">{medicine.countryCode}</span>
+                            )}
                             <h3 className="text-lg font-bold text-gray-800 leading-tight truncate">{medicine.name}</h3>
                             {medicine.isPediatric && (
                                 <span className="relative flex-shrink-0 inline-flex items-center justify-center w-6 h-6 bg-teal-50 rounded-full text-teal-600" title={t('medicine_form.pediatric')}>
