@@ -78,6 +78,7 @@
         "expiry_date": "Expiry Date",
         "usage_label": "What is it for?",
         "usage_placeholder": "e.g. For fever and mild pain...",
+        "leaflet": "AIFA patient leaflet",
         "tags_label": "Tags (comma separated)",
         "tags_placeholder": "e.g. pain, fever, kids",
         "update": "Update",

@@ -78,6 +78,7 @@
         "expiry_date": "Срок Годности",
         "usage_label": "Для чего это?",
         "usage_placeholder": "например, От жара и боли...",
+        "leaflet": "Листок-вкладыш AIFA",
         "tags_label": "Теги (через запятую)",
         "tags_placeholder": "например, боль, жар, дети",
         "update": "Обновить",
