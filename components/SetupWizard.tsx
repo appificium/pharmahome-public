@@ -130,15 +130,17 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
             <div className="flex-1">
               <p className="font-semibold text-gray-800">Copia URL e chiave pubblica</p>
               <p className="text-gray-500 mb-3">
-                In Supabase vai su <strong>Project Settings &gt; API</strong> e copia <strong>Project URL</strong> e{' '}
-                <strong>anon public key</strong> (nelle dashboard nuove: publishable key).
+                In Supabase: il <strong>Project URL</strong> è in <strong>Settings &gt; Data API</strong> (forma{' '}
+                <code>https://&lt;ref&gt;.supabase.co</code>, senza <code>/rest/v1/</code>); la chiave pubblica è in{' '}
+                <strong>Settings &gt; API Keys</strong>: <strong>Publishable key</strong> (<code>sb_publishable_...</code>)
+                oppure, nelle dashboard vecchie, <strong>anon public</strong> (View legacy API keys).
               </p>
 
               <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-3 flex gap-3 mb-4">
                 <AlertTriangle className="flex-none mt-0.5" size={18} />
                 <p>
-                  Non incollare mai la <strong>service_role</strong> o una chiave segreta: bypassa le protezioni del database.
-                  Serve solo la chiave pubblica anon.
+                  Non incollare mai la <strong>service_role</strong> o una chiave segreta (<code>sb_secret_...</code>): bypassa le protezioni del database.
+                  Serve solo la chiave pubblica.
                 </p>
               </div>
 
@@ -160,7 +162,7 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
               </div>
 
               <label className="block text-sm font-semibold text-gray-700 mb-1" htmlFor="supabase-anon-key">
-                Anon public key
+                Chiave pubblica (publishable / anon public)
               </label>
               <div className="relative">
                 <KeyRound className="absolute left-3 top-3 text-gray-400" size={20} />

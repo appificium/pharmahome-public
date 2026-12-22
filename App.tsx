@@ -435,7 +435,7 @@ const App: React.FC = () => {
             <div className="border-t border-gray-100 pt-3">
               <p className="text-xs text-gray-500 mb-2">{t('app.add_member')}</p>
               <form onSubmit={handleAddMember} className="flex gap-2">
-                <div className="flex-1 relative">
+                <div className="flex-1 min-w-0 relative">
                   <UserPlus size={16} className="absolute left-3 top-2.5 text-teal-400" />
                   <input
                     type="text"
@@ -460,7 +460,7 @@ const App: React.FC = () => {
         {viewState === ViewState.LIST && (
           <div className="space-y-3">
             <div className="flex gap-2">
-              <div className="relative flex-1">
+              <div className="relative flex-1 min-w-0">
                 <Search className="absolute left-3 top-2.5 text-gray-400" size={18} />
                 <input
                   type="text"
