@@ -1,5 +1,19 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { Camera as CameraIcon, X } from 'lucide-react';
+import { Camera as CameraIcon, X, Flashlight, FlashlightOff, Focus } from 'lucide-react';
+import {
+  buildVideoConstraints,
+  continuousFocusConstraints,
+  supportsContinuousFocus,
+  supportsTapFocus,
+  supportsTorch,
+  zoomRange,
+  tapFocusConstraints,
+  torchConstraints,
+  zoomConstraints,
+  applyBestEffort,
+  type ExtendedTrackCapabilities,
+  type ZoomRange,
+} from '../services/cameraFocus';
 
 interface CameraProps {
   onCapture: (base64: string) => void;
@@ -10,6 +24,14 @@ const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState<string>('');
+  const [torchOn, setTorchOn] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [focusSupported, setFocusSupported] = useState(false);
+  const [zoom, setZoom] = useState<ZoomRange | null>(null);
+  const [zoomValue, setZoomValue] = useState(1);
+  const [tapPoint, setTapPoint] = useState<{ x: number; y: number } | null>(null);
+  const trackRef = useRef<MediaStreamTrack | null>(null);
+  const capsRef = useRef<ExtendedTrackCapabilities | null>(null);
 
   useEffect(() => {
     let stream: MediaStream | null = null;
@@ -20,9 +42,31 @@ const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
         if (!navigator.mediaDevices?.getUserMedia) {
           throw new DOMException('getUserMedia non disponibile', 'NotSupportedError');
         }
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' } // Prefer back camera
-        });
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: buildVideoConstraints() });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment' },
+          });
+        }
+        const track = stream.getVideoTracks()[0];
+        if (track) {
+          trackRef.current = track;
+          try {
+            const caps = (track.getCapabilities?.() ?? {}) as ExtendedTrackCapabilities;
+            capsRef.current = caps;
+            setTorchSupported(supportsTorch(caps));
+            setFocusSupported(supportsContinuousFocus(caps) || supportsTapFocus(caps));
+            const range = zoomRange(caps);
+            setZoom(range);
+            if (range) setZoomValue(range.min);
+            if (supportsContinuousFocus(caps)) {
+              await applyBestEffort((c) => track.applyConstraints(c), continuousFocusConstraints());
+            }
+          } catch {
+            // Capacità non leggibili: autofocus di sistema.
+          }
+        }
         if (cancelled) {
           // Smontato prima della risoluzione: ferma subito lo stream.
           stream.getTracks().forEach(track => track.stop());
@@ -69,6 +113,37 @@ const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
     reader.readAsDataURL(file);
   };
 
+  const applyToTrack = (constraints: MediaTrackConstraints | null) =>
+    applyBestEffort(
+      (c) => trackRef.current?.applyConstraints(c) ?? Promise.reject(new Error('traccia assente')),
+      constraints,
+    );
+
+  const handleRefocus = async () => { await applyToTrack(continuousFocusConstraints()); };
+
+  const handleTorch = async () => {
+    const next = !torchOn;
+    if (await applyToTrack(torchConstraints(next))) setTorchOn(next);
+  };
+
+  const handleZoom = async (value: number) => {
+    setZoomValue(value);
+    await applyToTrack(zoomConstraints(value));
+  };
+
+  const handleTapFocus = async (event: React.MouseEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width;
+    const y = (event.clientY - rect.top) / rect.height;
+    setTapPoint({ x, y });
+    window.setTimeout(() => setTapPoint(null), 900);
+    const constraints = tapFocusConstraints(x, y, capsRef.current);
+    if (constraints) {
+      await applyToTrack(constraints);
+      window.setTimeout(() => { void handleRefocus(); }, 1200);
+    }
+  };
+
   const handleCapture = () => {
     if (videoRef.current && canvasRef.current) {
       const video = videoRef.current;
@@ -109,7 +184,7 @@ const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
         </div>
       ) : (
         <>
-          <div className="relative w-full h-full flex items-center justify-center overflow-hidden">
+          <div className="relative w-full h-full flex items-center justify-center overflow-hidden" onClick={handleTapFocus}>
              <video 
                 ref={videoRef} 
                 autoPlay 
@@ -122,6 +197,36 @@ const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
                 <p className="text-white/70 text-sm mt-32 font-semibold">Inquadra la scatola</p>
              </div>
              
+             {tapPoint && (
+               <div
+                 className="absolute w-16 h-16 -ml-8 -mt-8 border-2 border-teal-300 rounded-full pointer-events-none animate-ping z-10"
+                 style={{ left: `${tapPoint.x * 100}%`, top: `${tapPoint.y * 100}%` }}
+               />
+             )}
+             <div className="absolute top-4 left-4 z-20 flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+               {focusSupported && (
+                 <button onClick={handleRefocus} className="text-white p-2 bg-black/40 rounded-full" aria-label="Rimetti a fuoco">
+                   <Focus size={22} />
+                 </button>
+               )}
+               {torchSupported && (
+                 <button onClick={handleTorch} className="text-white p-2 bg-black/40 rounded-full" aria-label="Torcia" aria-pressed={torchOn}>
+                   {torchOn ? <FlashlightOff size={22} /> : <Flashlight size={22} />}
+                 </button>
+               )}
+               {zoom && (
+                 <input
+                   type="range"
+                   min={zoom.min}
+                   max={zoom.max}
+                   step={zoom.step}
+                   value={zoomValue}
+                   onChange={(e) => void handleZoom(Number(e.target.value))}
+                   className="w-24 accent-teal-400"
+                   aria-label="Zoom"
+                 />
+               )}
+             </div>
              <button 
                onClick={onClose}
                className="absolute top-4 right-4 z-20 text-white p-2 bg-black/40 rounded-full"
