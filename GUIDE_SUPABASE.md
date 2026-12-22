@@ -53,8 +53,7 @@ npm run import:us-fda # USA openFDA NDC
 Puoi importare più cataloghi e aggiungerne altri in un secondo momento
 senza reinstallare: riesegui `install.sql` e lo script del nuovo catalogo,
 poi scegli i cataloghi attivi in impostazioni > Cataloghi farmaci.
-Russia: nessun catalogo aperto verificato, inserimento manuale +
-scansione GS1 (scadenza/lotto).
+Russia: nessun catalogo aperto verificato (open data GRLS fermo al 2017); inserimento manuale, DataMatrix Chestny ZNAK con solo GTIN/seriale, scadenza e lotto stampati da inserire a mano.
 
 La chiave `service_role` (o `sb_secret_...`) va usata **solo in quel
 comando da terminale**, mai nel browser. L'import è idempotente:
