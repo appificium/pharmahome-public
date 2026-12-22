@@ -12,6 +12,28 @@ export interface Medicine {
   image?: string; // Base64 image string
   location?: string; // e.g. "Armadietto Bagno", "Scatola 1"
   houseId?: string; // ID of the house this medicine belongs to
+  aic?: string; // Codice AIC a 9 cifre (stringa: zero iniziale significativo)
+  gtin?: string; // GTIN da DataMatrix (14 cifre) o EAN-13 retail (13 cifre)
+  lotto?: string; // Lotto di produzione (AI 10 del DataMatrix o manuale)
+}
+
+/**
+ * Confezione dal catalogo ufficiale AIFA (tabella aifa_medicines, importata
+ * con scripts/import-aifa.mjs). Dati AIFA, licenza CC BY 4.0.
+ */
+export interface AifaMedicine {
+  aic: string;
+  denominazione: string;
+  descrizione?: string; // es. "500 MG COMPRESSE - 20 COMPRESSE"
+  forma?: string;
+  principioAttivo?: string;
+  titolare?: string;
+  codiceAtc?: string;
+  fornitura?: string;
+  linkFi?: string;
+  linkRcp?: string;
+  stato?: string;
+  updatedAt?: string;
 }
 
 export interface House {
@@ -94,11 +116,3 @@ export interface WasteRecord {
   houseId: string;
 }
 
-export interface MedicineCatalogItem {
-  id: string;
-  name: string;
-  description: string;
-  category: string;
-  quantityType: string;
-  tags?: string[];
-}

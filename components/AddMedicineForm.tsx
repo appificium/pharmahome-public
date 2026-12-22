@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ScanResult, Medicine, CATEGORIES, QUANTITY_TYPES } from '../types';
+import { ScanResult, Medicine, CATEGORIES, QUANTITY_TYPES, AifaMedicine } from '../types';
 import { v4 as uuidv4 } from 'uuid';
-import { Save, Baby, MapPin, Camera, ImagePlus, X } from 'lucide-react';
+import { Save, Baby, MapPin, Camera, ImagePlus, X, ScanBarcode } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { searchMedicineCatalog, addToCatalog } from '../services/storage';
-import { MedicineCatalogItem } from '../types';
+import { searchAifaMedicines, getAifaByAic, aifaMedicineName, aifaMedicineDescription } from '../services/aifa';
+import { parseBarcode, isValidAic } from '../services/barcode';
+import BarcodeScanner from './BarcodeScanner';
 
 interface AddMedicineFormProps {
   initialData?: ScanResult | Medicine | null;
@@ -26,8 +27,14 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
   const [isPediatric, setIsPediatric] = useState(false);
   const [location, setLocation] = useState('');
   const [image, setImage] = useState<string | undefined>(undefined);
+  const [aic, setAic] = useState('');
+  const [gtin, setGtin] = useState('');
+  const [lotto, setLotto] = useState('');
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanMessage, setScanMessage] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
+  const [catalogNotice, setCatalogNotice] = useState('');
 
-  const [suggestions, setSuggestions] = useState<MedicineCatalogItem[]>([]);
+  const [suggestions, setSuggestions] = useState<AifaMedicine[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const suggestionsRef = useRef<HTMLDivElement>(null);
@@ -44,19 +51,37 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
       setIsPediatric(initialData.isPediatric || false);
       setLocation(initialData.location || '');
       setImage(initialData.image);
+      setAic(initialData.aic || '');
+      setGtin(initialData.gtin || '');
+      setLotto(initialData.lotto || '');
     }
   }, [initialData]);
 
+  // Autocomplete dal catalogo AIFA (denominazione / principio attivo).
+  // Se il catalogo non è importato o la tabella non esiste, nessun crash:
+  // si mostra un avviso e si continua con l'inserimento manuale.
   useEffect(() => {
+    let cancelled = false;
     const timer = setTimeout(async () => {
       if (name.length >= 2 && !isEditing && showSuggestions) {
-        const results = await searchMedicineCatalog(name);
-        setSuggestions(results);
+        const result = await searchAifaMedicines(name);
+        if (cancelled) return;
+        setSuggestions(result.medicines);
+        if (!result.catalogAvailable) {
+          setCatalogNotice('Catalogo AIFA non disponibile: riesegui supabase/install.sql e importa il catalogo (vedi README), oppure inserisci i dati a mano.');
+        } else if (result.catalogEmpty) {
+          setCatalogNotice('Catalogo AIFA vuoto: importalo con npm run import:aifa (vedi README), oppure inserisci i dati a mano.');
+        } else {
+          setCatalogNotice('');
+        }
       } else {
         setSuggestions([]);
       }
     }, 300);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [name, isEditing, showSuggestions]);
 
   // Click outside suggestions
@@ -82,6 +107,54 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
     }
   };
 
+  // Scansione da overlay: il form resta montato, i campi si precompilano.
+  const handleScan = async (rawText: string) => {
+    setScanOpen(false);
+    const parsed = parseBarcode(rawText);
+    if (parsed.format === 'unknown') {
+      setScanMessage({ kind: 'error', text: 'Codice non riconosciuto: riprova con il DataMatrix, il bollino o il codice a barre, oppure digita il codice AIC.' });
+      return;
+    }
+    if (parsed.aic) setAic(parsed.aic);
+    if (parsed.gtin) setGtin(parsed.gtin);
+    if (parsed.lotto) setLotto(parsed.lotto);
+    if (parsed.expiryDate) setExpiryDate(parsed.expiryDate);
+
+    if (!parsed.aic) {
+      // EAN-13 / DataMatrix senza AI 716: il GTIN non contiene l'AIC,
+      // quindi nessun lookup automatico possibile.
+      setScanMessage({
+        kind: 'info',
+        text: 'Codice letto (GTIN salvato), ma senza codice AIC non posso risalire al farmaco dal catalogo AIFA: cerca il nome qui sopra o compila i dati a mano.',
+      });
+      return;
+    }
+
+    setScanMessage({ kind: 'info', text: 'Codice AIC letto: ricerca nel catalogo AIFA...' });
+    const lookup = await getAifaByAic(parsed.aic);
+    if (lookup.medicine) {
+      setName(aifaMedicineName(lookup.medicine));
+      setShowSuggestions(false);
+      setDescription((current) => current.trim() ? current : aifaMedicineDescription(lookup.medicine!));
+      setScanMessage({ kind: 'info', text: 'Farmaco riconosciuto dal catalogo AIFA: controlla i dati e completa quantità e posizione.' });
+    } else if (!lookup.catalogAvailable) {
+      setScanMessage({
+        kind: 'error',
+        text: 'Catalogo AIFA non disponibile (tabella assente): ho precompilato AIC, lotto e scadenza letti dal codice; nome e descrizione vanno inseriti a mano. Per attivare il catalogo riesegui supabase/install.sql e importalo (vedi README).',
+      });
+    } else if (lookup.catalogEmpty) {
+      setScanMessage({
+        kind: 'error',
+        text: 'Catalogo AIFA vuoto (import non ancora eseguito): ho precompilato AIC, lotto e scadenza letti dal codice; nome e descrizione vanno inseriti a mano. Importa il catalogo con npm run import:aifa (vedi README).',
+      });
+    } else {
+      setScanMessage({
+        kind: 'error',
+        text: `Codice AIC ${parsed.aic} non trovato nel catalogo AIFA: ho precompilato AIC, lotto e scadenza; nome e descrizione vanno inseriti a mano.`,
+      });
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -98,6 +171,18 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
 
     if (quantity < 0) {
       alert(t('medicine_form.quantity_negative') || 'La quantità non può essere negativa');
+      return;
+    }
+
+    const trimmedAic = aic.trim();
+    if (trimmedAic && !isValidAic(trimmedAic)) {
+      alert(t('medicine_form.aic_invalid'));
+      return;
+    }
+
+    const trimmedGtin = gtin.trim();
+    if (trimmedGtin && !/^\d{13,14}$/.test(trimmedGtin)) {
+      alert(t('medicine_form.gtin_invalid'));
       return;
     }
 
@@ -130,19 +215,11 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
       category,
       isPediatric,
       location: sanitizeLocation,
-      image
+      image,
+      aic: trimmedAic || undefined,
+      gtin: trimmedGtin || undefined,
+      lotto: lotto.trim().slice(0, 50) || undefined
     };
-
-    // Save to global catalog if new
-    if (!isEditing) {
-      addToCatalog({
-        name,
-        description,
-        category,
-        quantityType,
-        tags: tags.split(',').map(t => t.trim()).filter(t => t.length > 0)
-      });
-    }
 
     if (isEditing) {
       await onUpdate(medicineData);
@@ -206,6 +283,28 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
           </div>
         </div>
 
+        <button
+          type="button"
+          onClick={() => setScanOpen(true)}
+          className="w-full px-4 py-2.5 border border-teal-600 text-teal-700 rounded-lg font-medium hover:bg-teal-50 transition-colors flex items-center justify-center gap-2"
+        >
+          <ScanBarcode size={18} />
+          {t('medicine_form.scan_code')}
+        </button>
+
+        {scanMessage && (
+          <p
+            role="status"
+            className={`text-sm rounded-lg px-3 py-2 border ${
+              scanMessage.kind === 'error'
+                ? 'bg-amber-50 border-amber-200 text-amber-800'
+                : 'bg-teal-50 border-teal-200 text-teal-800'
+            }`}
+          >
+            {scanMessage.text}
+          </p>
+        )}
+
         <div className="relative">
           <label className="block text-sm font-medium text-gray-700 mb-1">{t('medicine_form.medicine_name')}</label>
           <input
@@ -229,25 +328,33 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
             >
               {suggestions.map((item) => (
                 <button
-                  key={item.id}
+                  key={item.aic}
                   type="button"
                   className="w-full text-left px-4 py-3 hover:bg-teal-50 transition-colors border-b border-gray-50 last:border-0"
                   onClick={() => {
-                    setName(item.name);
-                    setDescription(item.description);
-                    setCategory(item.category);
-                    setQuantityType(item.quantityType);
-                    setTags(item.tags ? item.tags.join(', ') : '');
+                    setName(aifaMedicineName(item));
+                    setAic(item.aic);
+                    setDescription((current) => current.trim() ? current : aifaMedicineDescription(item));
                     setShowSuggestions(false);
+                    setSuggestions([]);
                   }}
                 >
-                  <div className="font-bold text-gray-800">{item.name}</div>
-                  <div className="text-[10px] text-gray-400 uppercase font-semibold">{t(`categories.${item.category}`)}</div>
+                  <div className="font-bold text-gray-800">{item.denominazione}</div>
+                  {(item.descrizione || item.principioAttivo) && (
+                    <div className="text-xs text-gray-500">
+                      {[item.descrizione, item.principioAttivo].filter(Boolean).join(' · ')}
+                    </div>
+                  )}
+                  <div className="text-[10px] text-gray-400 uppercase font-semibold">AIC {item.aic}</div>
                 </button>
               ))}
             </div>
           )}
         </div>
+
+        {catalogNotice && showSuggestions && (
+          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{catalogNotice}</p>
+        )}
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">{t('medicine_form.location')}</label>
@@ -329,6 +436,48 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
           />
         </div>
 
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('medicine_form.aic')}</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={9}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none text-sm"
+              value={aic}
+              onChange={(e) => setAic(e.target.value.replace(/[^0-9]/g, ''))}
+              placeholder={t('medicine_form.aic_placeholder')}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('medicine_form.lotto')}</label>
+            <input
+              type="text"
+              autoComplete="off"
+              maxLength={50}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none text-sm"
+              value={lotto}
+              onChange={(e) => setLotto(e.target.value)}
+              placeholder={t('medicine_form.lotto_placeholder')}
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('medicine_form.gtin')}</label>
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={14}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none text-sm"
+            value={gtin}
+            onChange={(e) => setGtin(e.target.value.replace(/[^0-9]/g, ''))}
+            placeholder={t('medicine_form.gtin_placeholder')}
+          />
+        </div>
+
         <div>
           <div className="flex justify-between items-center mb-1">
             <label className="block text-sm font-medium text-gray-700">{t('medicine_form.usage_label')}</label>
@@ -370,6 +519,10 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
           </button>
         </div>
       </form>
+
+      {scanOpen && (
+        <BarcodeScanner onScan={handleScan} onClose={() => setScanOpen(false)} />
+      )}
     </div>
   );
 };
