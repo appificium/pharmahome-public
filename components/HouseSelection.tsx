@@ -246,16 +246,16 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
                                     onClick={() => onSelectHouse(house)}
                                 >
                                     {editingHouseId === house.id ? (
-                                        <div className="flex items-center gap-2 flex-1" onClick={e => e.stopPropagation()}>
+                                        <div className="flex items-center gap-2 flex-1 min-w-0" onClick={e => e.stopPropagation()}>
                                             <input
                                                 type="text"
                                                 value={editName}
                                                 onChange={(e) => setEditName(e.target.value)}
-                                                className="flex-1 px-2 py-1 border border-teal-300 rounded focus:ring-1 focus:ring-teal-500 outline-none text-lg font-semibold"
+                                                className="flex-1 min-w-0 px-2 py-1 border border-teal-300 rounded focus:ring-1 focus:ring-teal-500 outline-none text-lg font-semibold"
                                                 autoFocus
                                             />
-                                            <button onClick={(e) => handleUpdateHouse(e, house.id)} className="p-1 text-green-600 hover:bg-green-50 rounded"><Check size={20} /></button>
-                                            <button onClick={handleCancelEdit} className="p-1 text-red-500 hover:bg-red-50 rounded"><X size={20} /></button>
+                                            <button onClick={(e) => handleUpdateHouse(e, house.id)} className="p-1 shrink-0 text-green-600 hover:bg-green-50 rounded"><Check size={20} /></button>
+                                            <button onClick={handleCancelEdit} className="p-1 shrink-0 text-red-500 hover:bg-red-50 rounded"><X size={20} /></button>
                                         </div>
                                     ) : (
                                         <>
@@ -298,20 +298,20 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
                                         value={newHouseName}
                                         onChange={(e) => setNewHouseName(e.target.value)}
                                         placeholder={t('house_selection.house_placeholder')}
-                                        className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none"
+                                        className="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none"
                                         autoFocus
                                     />
                                     <button
                                         type="button"
                                         onClick={() => setIsCreating(false)}
-                                        className="px-3 py-2 text-gray-500 hover:text-gray-700"
+                                        className="px-3 py-2 shrink-0 text-gray-500 hover:text-gray-700"
                                     >
                                         {t('common.cancel')}
                                     </button>
                                     <button
                                         type="submit"
                                         disabled={!newHouseName.trim()}
-                                        className="px-4 py-2 bg-teal-600 text-white rounded-lg font-medium hover:bg-teal-700 disabled:opacity-50"
+                                        className="px-4 py-2 shrink-0 bg-teal-600 text-white rounded-lg font-medium hover:bg-teal-700 disabled:opacity-50"
                                     >
                                         {t('common.add')}
                                     </button>
