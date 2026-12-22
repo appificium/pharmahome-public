@@ -2,6 +2,9 @@
 
 Gestione dell'armadietto dei medicinali di casa: inventario condiviso con la
 famiglia, scadenze, storico smaltimento, multilingua (IT/RU/EN).
+I farmaci si aggiungono anche scansionando il codice sulla confezione
+(DataMatrix GS1, bollino Code 32, EAN-13) con riconoscimento dal catalogo
+ufficiale AIFA, se importato (vedi sotto).
 
 PharmaHome è pensata per il **self-hosting**: ogni utente collega il proprio
 progetto [Supabase](https://supabase.com), separato da quello degli altri.
@@ -30,6 +33,51 @@ database**, oppure apri l'app con `?setup=1`.
 In alternativa per sviluppatori, la configurazione può arrivare da variabili
 build-time `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (vedi
 `.env.example`); la configurazione salvata dal setup guidato ha precedenza.
+
+## Catalogo farmaci AIFA e scansione barcode (facoltativo)
+
+Dopo aver eseguito `supabase/install.sql`, puoi importare il catalogo
+ufficiale AIFA delle confezioni (~160.000 confezioni, CSV da ~79 MB) nella
+tabella `aifa_medicines` del tuo progetto. Serve per riconoscere il farmaco
+dalla scansione e per i suggerimenti mentre scrivi il nome; senza import
+l'app funziona lo stesso con inserimento manuale (la scansione precompila
+comunque codice AIC, lotto e scadenza letti dal codice).
+
+Dal terminale, nella cartella del progetto:
+
+```bash
+SUPABASE_URL=https://<ref>.supabase.co \
+SUPABASE_SERVICE_ROLE_KEY=<service_role> \
+npm run import:aifa
+```
+
+La chiave `service_role` (o `sb_secret_...`, Supabase > Settings > API
+Keys) bypassa le protezioni del database: usala **solo in questo comando da
+terminale**, mai nel browser e mai committata. Lo script è idempotente
+(upsert per codice AIC): rieseguirlo aggiorna il catalogo. AIFA dichiara un
+aggiornamento quotidiano della fonte: un refresh periodico (es. mensile) è
+consigliato. Opzioni utili: `--dry-run` (prova senza scrivere),
+`--limit N`, `--file <path>` (CSV già scaricato), `--url <url>`.
+
+Note sui codici:
+
+- Il **GTIN non contiene il codice AIC**: da un EAN-13 retail non si può
+  risalire al farmaco. L'AIC si legge dal bollino farmaceutico (Code 32 o
+  in chiaro `A` + 9 cifre) e dal nuovo **DataMatrix GS1** (DM 6/3/2025,
+  obbligatorio dal 9/2/2027), dove è l'Application Identifier **716**;
+  dallo stesso DataMatrix l'app legge anche lotto (AI 10) e scadenza
+  (AI 17). Il numero seriale (AI 21) non viene mai salvato.
+- Se il catalogo non è importato, o l'AIC non è nel catalogo, l'app lo
+  segnala e precompila comunque AIC/lotto/scadenza: nome e descrizione si
+  inseriscono a mano.
+- Aggiornamento di un'installazione esistente: riesegui
+  `supabase/install.sql` (idempotente, aggiunge tabella e colonne senza
+  toccare i dati), poi l'import qui sopra.
+
+Attribuzione: dati del catalogo da
+[AIFA — Agenzia Italiana del Farmaco](https://www.aifa.gov.it),
+fonte <https://drive.aifa.gov.it/farmaci/confezioni_fornitura.csv>,
+licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.it).
 
 ## Avvio locale
 
@@ -75,8 +123,8 @@ cancellazioni nello stesso blocco, altrimenti non compaiono sulla risposta
 401 della basic auth.
 
 Attenzione a `Permissions-Policy`: deve restare `camera=(self)`. Con
-`camera=()` il browser blocca la fotocamera dell'app (foto confezione e, in
-futuro, scansione barcode) anche se l'utente concede il permesso; se Caddy e
+`camera=()` il browser blocca la fotocamera dell'app (scansione barcode e
+foto confezione) anche se l'utente concede il permesso; se Caddy e
 nginx impostano entrambi l'header, vince il valore più restrittivo. Lo
 stesso valore è già in `nginx.conf` nel container: tienili allineati.
 
@@ -88,5 +136,6 @@ dell'app, e conferma email secondo le tue preferenze.
 
 Vedi `SECURITY_ALERT.md` per lo stato delle correzioni e i passi manuali
 ancora aperti prima di una pubblicazione. Lo script
-`supabase/install.sql` è una bozza da collaudare su staging prima dell'uso
-reale.
+`supabase/install.sql` è stato collaudato su staging il 22/12/2026
+(setup guidato, registrazione, casa, farmaco, invito); la sezione
+catalogo AIFA/barcode va ricollaudata su staging prima dell'uso reale.

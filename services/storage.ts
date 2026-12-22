@@ -1,4 +1,4 @@
-import { Medicine, House, HouseMember, UserProfile, WasteRecord, RemovalReason, MedicineCatalogItem } from '../types';
+import { Medicine, House, HouseMember, UserProfile, WasteRecord, RemovalReason } from '../types';
 import { supabase } from './supabaseClient';
 
 // --- Utente (Supabase Auth) ---
@@ -231,7 +231,10 @@ export const getMedicines = async (houseId: string): Promise<Medicine[]> => {
     isPediatric: m.isPediatric,
     image: m.image,
     location: m.location,
-    houseId: m.house_id
+    houseId: m.house_id,
+    aic: m.aic ?? undefined,
+    gtin: m.gtin ?? undefined,
+    lotto: m.lotto ?? undefined
   }));
 };
 
@@ -254,7 +257,10 @@ export const saveMedicine = async (medicine: Medicine): Promise<void> => {
     "isPediatric": medicine.isPediatric,
     image: medicine.image,
     location: medicine.location,
-    house_id: medicine.houseId
+    house_id: medicine.houseId,
+    aic: medicine.aic || null,
+    gtin: medicine.gtin || null,
+    lotto: medicine.lotto || null
   };
 
   const { error } = await supabase.from('medicines').insert(dbPayload);
@@ -274,7 +280,10 @@ export const updateMedicine = async (medicine: Medicine): Promise<void> => {
     "isPediatric": medicine.isPediatric,
     image: medicine.image,
     location: medicine.location,
-    house_id: medicine.houseId
+    house_id: medicine.houseId,
+    aic: medicine.aic || null,
+    gtin: medicine.gtin || null,
+    lotto: medicine.lotto || null
   };
 
   const { error } = await supabase
@@ -315,44 +324,4 @@ export const getWasteRecords = async (houseId: string): Promise<WasteRecord[]> =
 export const saveWasteRecord = async (record: Omit<WasteRecord, 'id'>): Promise<void> => {
   const { error } = await supabase.from('waste_records').insert(record);
   if (error) throw error;
-};
-
-// --- Global Catalog ---
-
-export const searchMedicineCatalog = async (query: string): Promise<MedicineCatalogItem[]> => {
-  // Sanitize input to prevent SQL injection
-  const sanitizedQuery = query.trim().replace(/[%_\\]/g, '\\$&');
-  if (!sanitizedQuery || sanitizedQuery.length < 2) return [];
-
-  const { data, error } = await supabase
-    .from('medicine_catalog')
-    .select('*')
-    .ilike('name', `%${sanitizedQuery}%`)
-    .limit(10);
-
-  if (error) throw error;
-  return data.map((item: any) => ({
-    id: item.id,
-    name: item.name,
-    description: item.description,
-    category: item.category,
-    quantityType: item.quantityType,
-    tags: item.tags || []
-  }));
-};
-
-export const addToCatalog = async (medicine: Partial<MedicineCatalogItem>): Promise<void> => {
-  // Upsert with name as unique key? Or just try insert and ignore error.
-  // In Supabase we can use upsert or just insert.
-  const { error } = await supabase.from('medicine_catalog').upsert({
-    name: medicine.name,
-    description: medicine.description,
-    category: medicine.category,
-    quantityType: medicine.quantityType,
-    tags: medicine.tags
-  }, { onConflict: 'name' });
-
-  if (error) {
-    console.warn("Catalog upsert error (likely harmless):", error);
-  }
 };

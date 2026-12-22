@@ -83,7 +83,16 @@
         "update": "Обновить",
         "photo": "Фото",
         "upload_photo": "Загрузить фото",
-        "remove_photo": "Удалить фото"
+        "remove_photo": "Удалить фото",
+        "aic": "Код AIC",
+        "aic_placeholder": "9 цифр, напр. 012345676",
+        "lotto": "Серия",
+        "lotto_placeholder": "напр. ABC123",
+        "gtin": "GTIN / EAN",
+        "gtin_placeholder": "13 или 14 цифр",
+        "scan_code": "Сканировать код",
+        "aic_invalid": "Недействительный код AIC: нужно 9 цифр с верной контрольной цифрой (или оставьте поле пустым).",
+        "gtin_invalid": "Недействительный GTIN: нужно 13 или 14 цифр (или оставьте поле пустым)."
     },
     "categories": {
         "Antidolorifici/Antipiretici": "Обезболивающие/Жаропонижающие",
