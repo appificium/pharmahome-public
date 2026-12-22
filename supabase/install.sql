@@ -1,10 +1,17 @@
 -- ============================================================================
--- PharmaHome — script di installazione self-hosted (BOZZA, Fase 1 sicurezza)
+-- PharmaHome — script di installazione self-hosted
 -- ============================================================================
--- ATTENZIONE: bozza di lavoro, NON ancora applicata né verificata su un
--- database reale. Da collaudare su un progetto Supabase di staging nuovo,
--- con test di accesso anonimo e incrociato tra utenti di case diverse,
--- prima di proporla agli utenti.
+-- Collaudato il 22/12/2026 su un progetto Supabase di staging/demo:
+-- setup guidato, esecuzione di questo script, test di connessione,
+-- registrazione, creazione casa, inserimento farmaco e invito funzionanti.
+-- La sezione catalogo AIFA/barcode (tabella aifa_medicines, colonne
+-- aic/gtin/lotto su medicines) è più recente: da ricollaudare su staging
+-- (rieseguire lo script + import AIFA) prima di proporla agli utenti.
+--
+-- AGGIORNAMENTO di un'installazione esistente: rieseguire l'intero script
+-- nel SQL Editor. È idempotente (create/alter ... if not exists, policy
+-- ricreate) e aggiunge le nuove tabelle/colonne senza toccare i dati.
+-- Vale anche per aggiornare il progetto demo.
 --
 -- Modello: ogni utente crea il proprio progetto Supabase e esegue questo
 -- script nel SQL Editor. I dati restano sul suo progetto.
@@ -19,14 +26,18 @@
 --     autenticati e, per i dati di casa, solo ai membri della casa;
 --   * app_users senza colonna password (l'autenticazione è Supabase Auth)
 --     e senza tier modificabile dal client;
---   * medicine_catalog in sola lettura per gli autenticati (in futuro
---     sostituito dal catalogo AIFA; la scrittura dal client è chiusa
---     perché permetteva di avvelenare i suggerimenti per tutti);
+--   * catalogo AIFA (aifa_medicines) in sola lettura per gli autenticati,
+--     popolato solo dall'import ufficiale con service_role
+--     (scripts/import-aifa.mjs); medicine_catalog resta per compatibilità
+--     ma è deprecata e non più usata dal client;
 --   * vincoli di base su lunghezze e quantità;
 --   * nessun utente di test, nessun segreto.
 -- ============================================================================
 
 create extension if not exists pgcrypto;
+-- Ricerca testuale parziale (ILIKE '%...%') su denominazione/principio
+-- attivo del catalogo AIFA tramite indici trigram.
+create extension if not exists pg_trgm;
 
 -- ----------------------------------------------------------------------------
 -- Tabelle
@@ -74,9 +85,21 @@ create table if not exists public.medicines (
   -- privato con URL firmati e limite di dimensione.
   image text,
   location text check (char_length(location) <= 100),
-  house_id uuid not null references public.houses (id) on delete cascade
-  -- TODO (Fase AIFA/barcode): aggiungere colonne nullable aic, lotto, gtin.
+  house_id uuid not null references public.houses (id) on delete cascade,
+  -- Codici da scansione barcode / catalogo AIFA (tutti facoltativi).
+  -- aic: codice AIC a 9 cifre come testo (zero iniziale significativo).
+  -- gtin: GTIN-14 da DataMatrix o EAN-13 retail. lotto: AI 10 o manuale.
+  aic text check (aic ~ '^[0-9]{9}$'),
+  gtin text check (gtin ~ '^[0-9]{13,14}$'),
+  lotto text check (char_length(lotto) <= 50)
 );
+
+-- Upgrade per installazioni esistenti (medicines già creata senza le
+-- colonne barcode): rieseguire lo script le aggiunge. Su installazioni
+-- nuove questi alter sono no-op.
+alter table public.medicines add column if not exists aic text check (aic ~ '^[0-9]{9}$');
+alter table public.medicines add column if not exists gtin text check (gtin ~ '^[0-9]{13,14}$');
+alter table public.medicines add column if not exists lotto text check (char_length(lotto) <= 50);
 
 -- TODO: waste_records e medicine_catalog esistono sul progetto attuale ma
 -- non hanno script nel repository. Le definizioni qui sotto sono dedotte
@@ -96,6 +119,9 @@ create table if not exists public.waste_records (
   "houseId" uuid not null references public.houses (id) on delete cascade
 );
 
+-- DEPRECATA: catalogo suggerimenti popolato in passato dal client.
+-- Sostituita da aifa_medicines (catalogo ufficiale AIFA); resta solo per
+-- compatibilità con le installazioni esistenti, il client non la usa più.
 create table if not exists public.medicine_catalog (
   id uuid primary key default gen_random_uuid(),
   name text unique not null check (char_length(name) <= 200),
@@ -104,9 +130,32 @@ create table if not exists public.medicine_catalog (
   "quantityType" text,
   tags text[] not null default '{}'
 );
--- TODO (Fase AIFA): sostituire medicine_catalog con una tabella
--- aifa_medicines alimentata dall'import ufficiale AIFA (chiave: codice
--- AIC), sola lettura per gli autenticati, scrittura solo da import.
+-- Catalogo ufficiale AIFA delle confezioni (chiave: codice AIC a 9 cifre).
+-- Popolato SOLO da scripts/import-aifa.mjs con la service_role key dal
+-- terminale dell'utente (mai dal browser): nessuna policy di scrittura.
+-- Fonte: https://drive.aifa.gov.it/farmaci/confezioni_fornitura.csv
+-- (~160.000 confezioni, aggiornamento quotidiano dichiarato).
+-- Dati AIFA con licenza CC BY 4.0: attribuzione obbligatoria (README).
+create table if not exists public.aifa_medicines (
+  aic text primary key check (aic ~ '^[0-9]{9}$'),
+  denominazione text not null,
+  descrizione text,
+  forma text,
+  principio_attivo text,
+  titolare text,
+  codice_atc text,
+  fornitura text,
+  link_fi text,
+  link_rcp text,
+  stato text,
+  updated_at timestamptz not null default now()
+);
+
+-- Autocomplete per nome commerciale e per principio attivo.
+create index if not exists aifa_medicines_denominazione_trgm_idx
+  on public.aifa_medicines using gin (denominazione gin_trgm_ops);
+create index if not exists aifa_medicines_principio_attivo_trgm_idx
+  on public.aifa_medicines using gin (principio_attivo gin_trgm_ops);
 
 -- ----------------------------------------------------------------------------
 -- Funzioni di supporto per le policy
@@ -208,6 +257,7 @@ alter table public.house_members enable row level security;
 alter table public.medicines enable row level security;
 alter table public.waste_records enable row level security;
 alter table public.medicine_catalog enable row level security;
+alter table public.aifa_medicines enable row level security;
 
 -- app_users: leggo il mio profilo e quelli dei co-membri delle mie case
 -- (serve per mostrare i nomi dei membri). Nessuna lettura pubblica.
@@ -322,14 +372,19 @@ create policy "waste_records_delete_member"
   on public.waste_records for delete to authenticated
   using (public.is_house_member("houseId"));
 
--- medicine_catalog: sola lettura per autenticati. Nessuna policy di
--- scrittura: scrive solo service_role (import AIFA in futuro). Il client
--- attuale chiama ancora addToCatalog: quella chiamata fallirà in modo
--- silenzioso (già gestita con console.warn) e andrà rimossa quando
--- arriverà il catalogo AIFA.
+-- medicine_catalog (deprecata): sola lettura per autenticati, nessuna
+-- policy di scrittura. Il client non la usa più (suggerimenti da AIFA).
 drop policy if exists "medicine_catalog_select_authenticated" on public.medicine_catalog;
 create policy "medicine_catalog_select_authenticated"
   on public.medicine_catalog for select to authenticated
+  using (true);
+
+-- aifa_medicines: sola lettura per autenticati. Nessuna policy di
+-- scrittura: scrive solo l'import con service_role (che bypassa le RLS),
+-- eseguito dal terminale, mai dal browser.
+drop policy if exists "aifa_medicines_select_authenticated" on public.aifa_medicines;
+create policy "aifa_medicines_select_authenticated"
+  on public.aifa_medicines for select to authenticated
   using (true);
 
 -- ----------------------------------------------------------------------------
@@ -351,14 +406,25 @@ grant select, insert, delete on public.house_members to authenticated;
 grant select, insert, update, delete on public.medicines to authenticated;
 grant select, insert, delete on public.waste_records to authenticated;
 grant select on public.medicine_catalog to authenticated;
+-- Difesa in profondità: anche se i privilegi di default del progetto
+-- concedessero scritture ad authenticated/anon, qui le togliamo esplicite.
+-- Sui cataloghi scrive solo service_role (import AIFA dal terminale).
+revoke insert, update, delete, truncate, references, trigger
+  on public.medicine_catalog from authenticated;
+revoke all on public.aifa_medicines from anon;
+revoke insert, update, delete, truncate, references, trigger
+  on public.aifa_medicines from authenticated;
+grant select on public.aifa_medicines to authenticated;
 -- Nota: nessun grant DELETE su app_users (cancellazione account via Edge
 -- Function con service_role, fase successiva) e nessun grant di scrittura
--- su medicine_catalog (scriverà solo l'import AIFA con service_role).
+-- sui cataloghi (medicine_catalog deprecata, aifa_medicines da import).
 
 -- ----------------------------------------------------------------------------
 -- Verifica post-installazione (query di controllo, da eseguire a mano)
 -- ----------------------------------------------------------------------------
--- 1) Le 6 tabelle esistono e hanno RLS attiva (atteso: 6 righe, true):
+-- 1) Le 7 tabelle esistono e hanno RLS attiva (atteso: 7 righe, true;
+--    app_users, houses, house_members, medicines, waste_records,
+--    medicine_catalog, aifa_medicines):
 --    select relname, relrowsecurity from pg_class
 --    where relnamespace = 'public'::regnamespace and relkind = 'r'
 --    order by relname;
@@ -370,23 +436,33 @@ grant select on public.medicine_catalog to authenticated;
 --    select proname from pg_proc
 --    where pronamespace = 'public'::regnamespace
 --      and proname = 'lookup_user_by_username';
--- 4) Test funzionale: registra un utente dall'app, crea una casa,
+-- 4) Colonne barcode su medicines e catalogo AIFA:
+--    select column_name from information_schema.columns
+--    where table_schema = 'public' and table_name = 'medicines'
+--      and column_name in ('aic', 'gtin', 'lotto');  -- atteso: 3 righe
+--    select count(*) from public.aifa_medicines;
+--    -- atteso: 0 prima dell'import, ~160000 dopo scripts/import-aifa.mjs
+-- 5) Test funzionale: registra un utente dall'app, crea una casa,
 --    aggiungi un farmaco; registra un secondo utente e verifica che non
 --    veda la casa del primo finché non viene aggiunto come membro.
--- 5) Impostazioni Auth consigliate (dashboard > Authentication):
+-- 6) Impostazioni Auth consigliate (dashboard > Authentication):
 --    Site URL e Redirect URLs sul dominio dell'app, conferma email
 --    attiva, lunghezza minima password adeguata. Il login Google non è
 --    mostrato dall'app: va configurato sul proprio progetto prima di
 --    riabilitarlo nel codice.
 
 -- ----------------------------------------------------------------------------
--- TODO aperti prima di considerarlo lo script di installazione definitivo
+-- TODO aperti
 -- ----------------------------------------------------------------------------
+-- [ ] Ricollaudo su staging/demo della sezione AIFA/barcode: rieseguire
+--     questo script, eseguire l'import AIFA e provare scansione/lookup.
 -- [ ] Verificare struttura reale di waste_records e medicine_catalog.
 -- [ ] Test RLS con tre attori: anonimo, utente A (casa 1), utente B
---     (casa 2): CRUD incrociati devono essere rifiutati.
+--     (casa 2): CRUD incrociati devono essere rifiutati; aifa_medicines
+--     leggibile solo da autenticati e non scrivibile dal client.
 -- [ ] Impostazioni Auth da verificare sul progetto di staging
 --     (vedi sezione Verifica qui sopra), eventuale captcha.
--- [ ] Tabella aifa_medicines + import catalogo AIFA.
+-- [ ] Refresh periodico del catalogo AIFA (l'import è manuale e
+--     idempotente: rieseguirlo aggiorna le confezioni).
 -- [ ] Inviti con accettazione; cancellazione account via Edge Function;
 --     foto su Storage privato.

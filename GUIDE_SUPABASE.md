@@ -12,8 +12,9 @@ guida riassume gli stessi passi.
 1. Nella dashboard Supabase apri **SQL Editor**.
 2. Incolla il contenuto di `supabase/install.sql` (nel setup guidato c'è un
    pulsante per copiarlo) e premi **RUN**.
-3. Lo script è una bozza in evoluzione: leggi le note in testa al file e la
-   sezione di verifica in fondo prima di usarlo con dati reali.
+3. Lo script è idempotente: rieseguirlo aggiorna un'installazione
+   esistente (nuove tabelle/colonne) senza toccare i dati. Leggi le note
+   in testa al file e la sezione di verifica in fondo.
 
 ## 3. Collega l'app
 1. In Supabase copia **Project URL** da **Settings > Data API** (forma
@@ -34,6 +35,30 @@ Nella dashboard Supabase, Authentication:
 - Conferma email attiva e lunghezza minima password adeguata.
 - Il login Google non è mostrato dall'app: va configurato sul proprio
   progetto prima di poterlo riabilitare nel codice.
+
+## 5. Facoltativo: importa il catalogo farmaci AIFA
+Per riconoscere i farmaci dalla scansione barcode (DataMatrix GS1 con
+codice AIC in AI 716, bollino Code 32) e avere i suggerimenti sul nome,
+importa il catalogo ufficiale AIFA (~160.000 confezioni, CSV ~79 MB) dal
+terminale, nella cartella del progetto, dopo il passo 2:
+
+```bash
+SUPABASE_URL=https://<ref>.supabase.co \
+SUPABASE_SERVICE_ROLE_KEY=<service_role> \
+npm run import:aifa
+```
+
+La chiave `service_role` (o `sb_secret_...`) va usata **solo in quel
+comando da terminale**, mai nel browser. L'import è idempotente:
+rieseguirlo aggiorna il catalogo (refresh periodico consigliato, la fonte
+AIFA è aggiornata quotidianamente). Senza import l'app funziona con
+inserimento manuale; la scansione precompila comunque AIC, lotto e
+scadenza. Nota: il GTIN/EAN-13 non contiene il codice AIC, quindi da solo
+non identifica il farmaco nel catalogo.
+
+Dati AIFA — Agenzia Italiana del Farmaco
+(<https://drive.aifa.gov.it/farmaci/confezioni_fornitura.csv>), licenza
+CC BY 4.0.
 
 ## Alternativa sviluppatori: variabili build-time
 Copia `.env.example` in `.env` con URL e anon key del tuo progetto prima di

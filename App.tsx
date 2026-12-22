@@ -4,11 +4,13 @@ import { getMedicines, saveMedicine, deleteMedicine, updateMedicine, addMemberTo
 import { isExpiringSoon, compareDates } from './services/utils';
 import MedicineCard from './components/MedicineCard';
 import AddMedicineForm from './components/AddMedicineForm';
-import Camera from './components/Camera';
+import BarcodeScanner from './components/BarcodeScanner';
+import { parseBarcode } from './services/barcode';
+import { getAifaByAic, aifaMedicineName, aifaMedicineDescription } from './services/aifa';
 import Login from './components/Login';
 import HouseSelection from './components/HouseSelection';
 import SetupWizard from './components/SetupWizard';
-import { Plus, Search, Camera as CameraIcon, Pill, AlertCircle, Filter, LogOut, Users, ArrowLeft, UserPlus, Download, Lock, Trash2, BarChart3, Clock } from 'lucide-react';
+import { Plus, Search, ScanBarcode, Pill, AlertCircle, Filter, LogOut, Users, ArrowLeft, UserPlus, Download, Lock, Trash2, BarChart3, Clock } from 'lucide-react';
 
 import { supabase, isSupabaseConfigured } from './services/supabaseClient';
 import { requestNotificationPermission, sendLocalNotification } from './services/notifications';
@@ -233,20 +235,45 @@ const App: React.FC = () => {
     }
   };
 
-  const handleCapture = (base64: string) => {
-    // La foto viene allegata al nuovo farmaco; i dati si inseriscono a mano
-    // (in futuro: precompilazione da barcode/catalogo AIFA, senza AI).
-    setScannedData({
+  const handleBarcodeScan = async (rawText: string) => {
+    // Scansione codice confezione: DataMatrix GS1 / bollino Code 32 /
+    // EAN-13 / AIC manuale. Se c'è un AIC, lookup nel catalogo AIFA;
+    // la foto resta possibile dal form (carica foto).
+    const parsed = parseBarcode(rawText);
+    const base: ScanResult = {
       name: '',
       description: '',
-      expiryDate: '',
+      expiryDate: parsed.expiryDate ?? '',
       tags: [],
       quantity: 1,
       quantityType: QUANTITY_TYPES[0],
       category: CATEGORIES[CATEGORIES.length - 1],
       isPediatric: false,
-      image: base64,
-    });
+      aic: parsed.aic,
+      gtin: parsed.gtin,
+      lotto: parsed.lotto,
+    };
+
+    if (parsed.format === 'unknown') {
+      alert('Codice non riconosciuto: compila i dati a mano o riprova la scansione dal form.');
+    } else if (parsed.aic) {
+      const lookup = await getAifaByAic(parsed.aic);
+      if (lookup.medicine) {
+        base.name = aifaMedicineName(lookup.medicine);
+        base.description = aifaMedicineDescription(lookup.medicine);
+      } else if (!lookup.catalogAvailable) {
+        alert('Catalogo AIFA non disponibile (tabella assente): ho precompilato AIC, lotto e scadenza; nome e descrizione vanno inseriti a mano. Per attivare il catalogo riesegui supabase/install.sql e importalo (vedi README).');
+      } else if (lookup.catalogEmpty) {
+        alert('Catalogo AIFA vuoto (import non ancora eseguito): ho precompilato AIC, lotto e scadenza; nome e descrizione vanno inseriti a mano. Importa il catalogo con npm run import:aifa (vedi README).');
+      } else {
+        alert(`Codice AIC ${parsed.aic} non trovato nel catalogo AIFA: ho precompilato AIC, lotto e scadenza; nome e descrizione vanno inseriti a mano.`);
+      }
+    } else {
+      // EAN-13 / DataMatrix senza AI 716: il GTIN non contiene l'AIC.
+      alert('Codice letto (GTIN salvato), ma senza codice AIC non posso risalire al farmaco dal catalogo AIFA: cerca il nome nel form o compila i dati a mano.');
+    }
+
+    setScannedData(base);
     setViewState(ViewState.ADD);
   };
 
@@ -635,8 +662,8 @@ const App: React.FC = () => {
             />
           </div>
         ) : viewState === ViewState.SCAN ? (
-          <Camera
-            onCapture={handleCapture}
+          <BarcodeScanner
+            onScan={handleBarcodeScan}
             onClose={() => setViewState(ViewState.LIST)}
           />
         ) : (
@@ -659,7 +686,7 @@ const App: React.FC = () => {
             onClick={() => setViewState(ViewState.SCAN)}
             className="flex items-center gap-2 px-5 py-3 bg-teal-600 text-white rounded-full font-semibold shadow-lg hover:bg-teal-700 hover:scale-105 transition-all active:scale-95"
           >
-            <CameraIcon size={20} />
+            <ScanBarcode size={20} />
             <span>{t('app.scan')}</span>
           </button>
           <div className="w-px h-8 bg-gray-300"></div>
