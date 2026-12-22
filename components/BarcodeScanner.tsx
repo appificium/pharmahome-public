@@ -1,5 +1,19 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { X, ScanBarcode } from 'lucide-react';
+import { X, ScanBarcode, Flashlight, FlashlightOff, Focus } from 'lucide-react';
+import {
+  buildVideoConstraints,
+  continuousFocusConstraints,
+  supportsContinuousFocus,
+  supportsTapFocus,
+  supportsTorch,
+  zoomRange,
+  tapFocusConstraints,
+  torchConstraints,
+  zoomConstraints,
+  applyBestEffort,
+  type ExtendedTrackCapabilities,
+  type ZoomRange,
+} from '../services/cameraFocus';
 import { parseBarcode } from '../services/barcode';
 
 interface BarcodeScannerProps {
@@ -20,6 +34,14 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
   const [error, setError] = useState('');
   const [manualCode, setManualCode] = useState('');
   const [manualError, setManualError] = useState('');
+  const [torchOn, setTorchOn] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [focusSupported, setFocusSupported] = useState(false);
+  const [zoom, setZoom] = useState<ZoomRange | null>(null);
+  const [zoomValue, setZoomValue] = useState(1);
+  const [tapPoint, setTapPoint] = useState<{ x: number; y: number } | null>(null);
+  const scannerRef = useRef<{ applyVideoConstraints: (c: MediaTrackConstraints) => Promise<void> } | null>(null);
+  const capsRef = useRef<ExtendedTrackCapabilities | null>(null);
   const firedRef = useRef(false);
   const onScanRef = useRef(onScan);
   onScanRef.current = onScan;
@@ -46,6 +68,9 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
         const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode');
         if (cancelled) return;
         const instance = new Html5Qrcode(elementId, {
+          // BarcodeDetector nativo dove disponibile (Chrome Android):
+          // decodifica più rapida e meno fotogrammi sfocati scartati.
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
           formatsToSupport: [
             Html5QrcodeSupportedFormats.DATA_MATRIX,
             Html5QrcodeSupportedFormats.CODE_39,
@@ -55,20 +80,50 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
           verbose: false,
         });
         scanner = instance;
-        await instance.start(
-          { facingMode: 'environment' },
-          {
-            fps: 10,
-            qrbox: (viewfinderWidth, viewfinderHeight) => {
-              const size = Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.8);
-              return { width: size, height: size };
-            },
+        const scanConfig = {
+          fps: 15,
+          // Mirino rettangolare largo: il bollino Code 39 è orizzontale,
+          // il DataMatrix resta leggibile al centro.
+          qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
+            const width = Math.floor(Math.min(viewfinderWidth * 0.9, viewfinderHeight * 1.4));
+            return { width, height: Math.floor(width * 0.62) };
           },
-          (decodedText) => fireOnce(decodedText),
-          () => {
-            // Errore per singolo fotogramma senza codice: normale, ignora.
-          },
-        );
+          videoConstraints: buildVideoConstraints(),
+        };
+        const onDecoded = (decodedText: string) => fireOnce(decodedText);
+        const onFrameError = () => {
+          // Errore per singolo fotogramma senza codice: normale, ignora.
+        };
+        try {
+          await instance.start({ facingMode: 'environment' }, scanConfig, onDecoded, onFrameError);
+        } catch {
+          // Vincoli avanzati rifiutati da qualche browser: riprova semplice.
+          await instance.start(
+            { facingMode: 'environment' },
+            { fps: 15, qrbox: scanConfig.qrbox },
+            onDecoded,
+            onFrameError,
+          );
+        }
+        scannerRef.current = instance;
+        // Capacità reali della traccia: autofocus continuo, torcia, zoom.
+        try {
+          const caps = instance.getRunningTrackCapabilities() as ExtendedTrackCapabilities;
+          capsRef.current = caps;
+          setTorchSupported(supportsTorch(caps));
+          setFocusSupported(supportsContinuousFocus(caps) || supportsTapFocus(caps));
+          const range = zoomRange(caps);
+          setZoom(range);
+          if (range) setZoomValue(range.min);
+          if (supportsContinuousFocus(caps)) {
+            await applyBestEffort(
+              (c) => instance.applyVideoConstraints(c),
+              continuousFocusConstraints(),
+            );
+          }
+        } catch {
+          // Capacità non leggibili: resta l'autofocus di sistema.
+        }
         if (cancelled) {
           // Smontato mentre la fotocamera si avviava: ferma subito.
           await instance.stop().catch(() => undefined);
@@ -115,6 +170,42 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const applyToScanner = (constraints: MediaTrackConstraints | null) =>
+    applyBestEffort(
+      (c) => scannerRef.current?.applyVideoConstraints(c) ?? Promise.reject(new Error('scanner fermo')),
+      constraints,
+    );
+
+  const handleRefocus = async () => {
+    // Riattiva l'autofocus continuo; su alcuni device serve un ciclo
+    // single-shot -> continuous per forzare una nuova messa a fuoco.
+    await applyToScanner(continuousFocusConstraints());
+  };
+
+  const handleTorch = async () => {
+    const next = !torchOn;
+    if (await applyToScanner(torchConstraints(next))) setTorchOn(next);
+  };
+
+  const handleZoom = async (value: number) => {
+    setZoomValue(value);
+    await applyToScanner(zoomConstraints(value));
+  };
+
+  const handleTapFocus = async (event: React.MouseEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width;
+    const y = (event.clientY - rect.top) / rect.height;
+    setTapPoint({ x, y });
+    window.setTimeout(() => setTapPoint(null), 900);
+    const constraints = tapFocusConstraints(x, y, capsRef.current);
+    if (constraints) {
+      await applyToScanner(constraints);
+      // Dopo il tap torna al continuo per seguire la confezione.
+      window.setTimeout(() => { void handleRefocus(); }, 1200);
+    }
+  };
+
   const handleManualSubmit = () => {
     const code = manualCode.trim();
     if (!code) return;
@@ -155,13 +246,59 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
           </p>
         ) : (
           <>
-            <div
-              id={elementId}
-              className="w-full max-w-md mx-auto overflow-hidden rounded-xl bg-black [&_video]:w-full [&_video]:rounded-xl"
-              style={{ minHeight: 300 }}
-            />
+            <div className="relative w-full max-w-md mx-auto" onClick={handleTapFocus}>
+              <div
+                id={elementId}
+                className="w-full overflow-hidden rounded-xl bg-black [&_video]:w-full [&_video]:rounded-xl"
+                style={{ minHeight: 300 }}
+              />
+              {tapPoint && (
+                <div
+                  className="absolute w-16 h-16 -ml-8 -mt-8 border-2 border-teal-300 rounded-full pointer-events-none animate-ping"
+                  style={{ left: `${tapPoint.x * 100}%`, top: `${tapPoint.y * 100}%` }}
+                />
+              )}
+            </div>
+            <div className="flex items-center justify-center gap-3 mt-3 max-w-md mx-auto">
+              {focusSupported && (
+                <button
+                  type="button"
+                  onClick={handleRefocus}
+                  className="flex items-center gap-2 px-3 py-2 bg-white/10 text-white rounded-lg text-sm"
+                >
+                  <Focus size={18} /> Rimetti a fuoco
+                </button>
+              )}
+              {torchSupported && (
+                <button
+                  type="button"
+                  onClick={handleTorch}
+                  className="flex items-center gap-2 px-3 py-2 bg-white/10 text-white rounded-lg text-sm"
+                  aria-pressed={torchOn}
+                >
+                  {torchOn ? <FlashlightOff size={18} /> : <Flashlight size={18} />}
+                  {torchOn ? 'Spegni torcia' : 'Torcia'}
+                </button>
+              )}
+              {zoom && (
+                <label className="flex items-center gap-2 text-white/80 text-sm">
+                  Zoom
+                  <input
+                    type="range"
+                    min={zoom.min}
+                    max={zoom.max}
+                    step={zoom.step}
+                    value={zoomValue}
+                    onChange={(e) => void handleZoom(Number(e.target.value))}
+                    className="w-24 accent-teal-400"
+                  />
+                </label>
+              )}
+            </div>
             <p className="text-white/70 text-sm text-center mt-3 max-w-md mx-auto">
               Inquadra il DataMatrix, il bollino o il codice a barre della confezione.
+              Tieni il telefono a circa 15-20 cm, con buona luce, e tocca il codice
+              sullo schermo per mettere a fuoco.
             </p>
           </>
         )}
