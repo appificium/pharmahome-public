@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ScanResult, Medicine, CATEGORIES, QUANTITY_TYPES, AifaMedicine } from '../types';
 import { v4 as uuidv4 } from 'uuid';
-import { Save, Baby, MapPin, Camera, ImagePlus, X, ScanBarcode } from 'lucide-react';
+import { Save, Baby, MapPin, Camera, ImagePlus, X, ScanBarcode, FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { searchAifaMedicines, getAifaByAic, aifaMedicineName, aifaMedicineDescription } from '../services/aifa';
 import { parseBarcode, isValidAic } from '../services/barcode';
 import BarcodeScanner from './BarcodeScanner';
+import { safeLeafletUrl } from '../services/atc';
 
 interface AddMedicineFormProps {
   initialData?: ScanResult | Medicine | null;
@@ -30,6 +31,8 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
   const [aic, setAic] = useState('');
   const [gtin, setGtin] = useState('');
   const [lotto, setLotto] = useState('');
+  const [codiceAtc, setCodiceAtc] = useState('');
+  const [linkFi, setLinkFi] = useState('');
   const [scanOpen, setScanOpen] = useState(false);
   const [scanMessage, setScanMessage] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
   const [catalogNotice, setCatalogNotice] = useState('');
@@ -54,6 +57,8 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
       setAic(initialData.aic || '');
       setGtin(initialData.gtin || '');
       setLotto(initialData.lotto || '');
+      setCodiceAtc(initialData.codiceAtc || '');
+      setLinkFi(initialData.linkFi || '');
     }
   }, [initialData]);
 
@@ -134,6 +139,8 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
     const lookup = await getAifaByAic(parsed.aic);
     if (lookup.medicine) {
       setName(aifaMedicineName(lookup.medicine));
+      setCodiceAtc(lookup.medicine.codiceAtc || '');
+      setLinkFi(safeLeafletUrl(lookup.medicine.linkFi) || '');
       setShowSuggestions(false);
       setDescription((current) => current.trim() ? current : aifaMedicineDescription(lookup.medicine!));
       setScanMessage({ kind: 'info', text: 'Farmaco riconosciuto dal catalogo AIFA: controlla i dati e completa quantità e posizione.' });
@@ -218,7 +225,9 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
       image,
       aic: trimmedAic || undefined,
       gtin: trimmedGtin || undefined,
-      lotto: lotto.trim().slice(0, 50) || undefined
+      lotto: lotto.trim().slice(0, 50) || undefined,
+      codiceAtc: codiceAtc.trim().slice(0, 10) || undefined,
+      linkFi: safeLeafletUrl(linkFi)
     };
 
     if (isEditing) {
@@ -334,6 +343,8 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
                   onClick={() => {
                     setName(aifaMedicineName(item));
                     setAic(item.aic);
+                    setCodiceAtc(item.codiceAtc || '');
+                    setLinkFi(safeLeafletUrl(item.linkFi) || '');
                     setDescription((current) => current.trim() ? current : aifaMedicineDescription(item));
                     setShowSuggestions(false);
                     setSuggestions([]);
@@ -489,6 +500,16 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
             onChange={(e) => setDescription(e.target.value)}
             placeholder={t('medicine_form.usage_placeholder')}
           />
+          {safeLeafletUrl(linkFi) && (
+            <a
+              href={safeLeafletUrl(linkFi)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 mt-2 text-sm font-medium text-teal-700 hover:text-teal-900 underline"
+            >
+              <FileText size={15} /> {t('medicine_form.leaflet')}
+            </a>
+          )}
         </div>
 
         <div>
