@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -6,6 +7,7 @@ import {
   Database,
   ExternalLink,
   KeyRound,
+  Languages,
   Loader2,
   Pill,
   PlugZap,
@@ -22,11 +24,12 @@ import {
 } from '../services/supabaseClient';
 
 interface SetupWizardProps {
-  /** true quando l'utente arriva qui da "Cambia database" con una config attiva */
+  /** true when the user arrives here from "Change database" with an active config */
   canCancel?: boolean;
 }
 
 const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
+  const { t, i18n } = useTranslation();
   const [url, setUrl] = useState('');
   const [anonKey, setAnonKey] = useState('');
   const [copied, setCopied] = useState(false);
@@ -64,12 +67,12 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
       setResult({ ok: false, code: 'invalid-config', message: saved.message });
       return;
     }
-    // Ricarica completa: il client Supabase viene ricreato con la nuova config.
+    // Full reload: the Supabase client is recreated with the new config.
     window.location.href = window.location.pathname;
   };
 
   const handleDisconnect = () => {
-    if (!confirm('Scollegare il database salvato in questo browser? I dati sul tuo Supabase non vengono cancellati.')) {
+    if (!confirm(t('setup.disconnect_confirm'))) {
       return;
     }
     clearRuntimeSupabaseConfig();
@@ -82,13 +85,30 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-6">
       <div className="w-full max-w-xl bg-white rounded-2xl shadow-2xl p-8 animate-slide-up">
+        <div className="flex justify-end mb-2">
+          <div className="flex items-center gap-1" role="group" aria-label={t('common.language')}>
+            <Languages size={16} className="text-gray-400 mr-1" />
+            {(['it', 'en', 'ru'] as const).map((lng) => (
+              <button
+                key={lng}
+                type="button"
+                onClick={() => { void i18n.changeLanguage(lng); }}
+                aria-pressed={i18n.language.startsWith(lng)}
+                className={`px-2 py-0.5 text-xs rounded ${i18n.language.startsWith(lng) ? 'bg-teal-100 text-teal-700 font-bold' : 'text-gray-400 hover:bg-gray-50'}`}
+              >
+                {lng.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="flex flex-col items-center mb-6 text-center">
           <div className="p-4 bg-teal-100 rounded-2xl text-teal-600 mb-4">
             <Pill size={40} />
           </div>
           <h1 className="text-3xl font-bold text-gray-800">PharmaHome</h1>
           <p className="text-gray-500 mt-2">
-            Collega il tuo database Supabase: i dati restano sul tuo progetto, separato da quello di chiunque altro.
+            {t('setup.subtitle')}
           </p>
         </div>
 
@@ -96,13 +116,18 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
           <li className="flex gap-3">
             <span className="flex-none w-7 h-7 rounded-full bg-teal-600 text-white font-bold flex items-center justify-center">1</span>
             <div>
-              <p className="font-semibold text-gray-800">Crea un progetto Supabase gratuito</p>
+              <p className="font-semibold text-gray-800">{t('setup.step1_title')}</p>
               <p className="text-gray-500">
-                Apri{' '}
-                <a className="text-teal-700 font-medium hover:underline inline-flex items-center gap-1" href="https://database.new" target="_blank" rel="noreferrer">
-                  database.new <ExternalLink size={14} />
-                </a>{' '}
-                e crea un nuovo progetto. Attendi che il database sia pronto.
+                <Trans
+                  i18nKey="setup.step1_body"
+                  components={{
+                    link: (
+                      <a className="text-teal-700 font-medium hover:underline inline-flex items-center gap-1" href="https://database.new" target="_blank" rel="noreferrer">
+                        database.new <ExternalLink size={14} />
+                      </a>
+                    ),
+                  }}
+                />
               </p>
             </div>
           </li>
@@ -110,9 +135,9 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
           <li className="flex gap-3">
             <span className="flex-none w-7 h-7 rounded-full bg-teal-600 text-white font-bold flex items-center justify-center">2</span>
             <div className="flex-1">
-              <p className="font-semibold text-gray-800">Prepara le tabelle</p>
+              <p className="font-semibold text-gray-800">{t('setup.step2_title')}</p>
               <p className="text-gray-500 mb-2">
-                Nella dashboard Supabase apri <strong>SQL Editor</strong>, incolla lo script di installazione e premi <strong>RUN</strong>.
+                <Trans i18nKey="setup.step2_body" components={{ strong: <strong /> }} />
               </p>
               <button
                 type="button"
@@ -120,7 +145,7 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-teal-200 text-teal-700 font-medium hover:bg-teal-50 transition-colors"
               >
                 {copied ? <CheckCircle2 size={18} /> : <Copy size={18} />}
-                {copied ? 'Script copiato' : 'Copia supabase/install.sql'}
+                {copied ? t('setup.script_copied') : t('setup.copy_script')}
               </button>
             </div>
           </li>
@@ -128,24 +153,23 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
           <li className="flex gap-3">
             <span className="flex-none w-7 h-7 rounded-full bg-teal-600 text-white font-bold flex items-center justify-center">3</span>
             <div className="flex-1">
-              <p className="font-semibold text-gray-800">Copia URL e chiave pubblica</p>
+              <p className="font-semibold text-gray-800">{t('setup.step3_title')}</p>
               <p className="text-gray-500 mb-3">
-                In Supabase: il <strong>Project URL</strong> è in <strong>Settings &gt; Data API</strong> (forma{' '}
-                <code>https://&lt;ref&gt;.supabase.co</code>, senza <code>/rest/v1/</code>); la chiave pubblica è in{' '}
-                <strong>Settings &gt; API Keys</strong>: <strong>Publishable key</strong> (<code>sb_publishable_...</code>)
-                oppure, nelle dashboard vecchie, <strong>anon public</strong> (View legacy API keys).
+                <Trans
+                  i18nKey="setup.step3_body"
+                  components={{ strong: <strong />, code: <code />, refPlaceholder: <>{'<ref>'}</> }}
+                />
               </p>
 
               <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-3 flex gap-3 mb-4">
                 <AlertTriangle className="flex-none mt-0.5" size={18} />
                 <p>
-                  Non incollare mai la <strong>service_role</strong> o una chiave segreta (<code>sb_secret_...</code>): bypassa le protezioni del database.
-                  Serve solo la chiave pubblica.
+                  <Trans i18nKey="setup.secret_key_warning" components={{ strong: <strong />, code: <code /> }} />
                 </p>
               </div>
 
               <label className="block text-sm font-semibold text-gray-700 mb-1" htmlFor="supabase-url">
-                Project URL
+                {t('setup.project_url_label')}
               </label>
               <div className="relative mb-4">
                 <Database className="absolute left-3 top-3 text-gray-400" size={20} />
@@ -155,14 +179,14 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
                   autoComplete="off"
                   spellCheck={false}
                   className="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-teal-500 focus:bg-white outline-none transition-all"
-                  placeholder="https://tuo-progetto.supabase.co"
+                  placeholder={t('setup.project_url_placeholder')}
                   value={url}
                   onChange={(e) => { setUrl(e.target.value); setResult(null); }}
                 />
               </div>
 
               <label className="block text-sm font-semibold text-gray-700 mb-1" htmlFor="supabase-anon-key">
-                Chiave pubblica (publishable / anon public)
+                {t('setup.public_key_label')}
               </label>
               <div className="relative">
                 <KeyRound className="absolute left-3 top-3 text-gray-400" size={20} />
@@ -172,7 +196,7 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
                   spellCheck={false}
                   rows={3}
                   className="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-teal-500 focus:bg-white outline-none transition-all break-all"
-                  placeholder="eyJ... oppure sb_publishable_..."
+                  placeholder={t('setup.public_key_placeholder')}
                   value={anonKey}
                   onChange={(e) => { setAnonKey(e.target.value); setResult(null); }}
                 />
@@ -183,10 +207,9 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
           <li className="flex gap-3">
             <span className="flex-none w-7 h-7 rounded-full bg-teal-600 text-white font-bold flex items-center justify-center">4</span>
             <div className="flex-1">
-              <p className="font-semibold text-gray-800">Verifica e salva</p>
+              <p className="font-semibold text-gray-800">{t('setup.step4_title')}</p>
               <p className="text-gray-500 mb-3">
-                Il test controlla che il progetto risponda, che la chiave sia quella pubblica e che le tabelle esistano.
-                La configurazione viene salvata solo in questo browser.
+                {t('setup.step4_body')}
               </p>
 
               {result && (
@@ -211,7 +234,7 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
                   className="flex-1 py-3 px-4 rounded-xl border border-teal-600 text-teal-700 font-bold hover:bg-teal-50 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
                 >
                   {testing ? <Loader2 className="animate-spin" size={18} /> : <PlugZap size={18} />}
-                  {testing ? 'Verifica in corso...' : 'Testa connessione'}
+                  {testing ? t('setup.testing') : t('setup.test_connection')}
                 </button>
                 <button
                   type="button"
@@ -219,7 +242,7 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
                   disabled={!canSave}
                   className="flex-1 py-3 px-4 bg-teal-600 text-white rounded-xl font-bold shadow-lg shadow-teal-600/20 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Salva e continua
+                  {t('setup.save_and_continue')}
                 </button>
               </div>
             </div>
@@ -227,23 +250,13 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
           <li className="flex gap-3">
             <span className="flex-none w-7 h-7 rounded-full border-2 border-teal-600 text-teal-700 font-bold flex items-center justify-center">5</span>
             <div className="flex-1">
-              <p className="font-semibold text-gray-800">Facoltativo: cataloghi farmaci (più paesi insieme)</p>
+              <p className="font-semibold text-gray-800">{t('setup.step5_title')}</p>
               <p className="text-gray-500">
-                Per riconoscere i farmaci da scansione barcode e suggerire i nomi mentre scrivi,
-                importa uno o più cataloghi dal terminale, nella cartella del progetto. Puoi aggiungerne
-                altri in un secondo momento senza reinstallare (Impostazioni &gt; Cataloghi farmaci):
+                {t('setup.step5_body')}
               </p>
-              <pre className="bg-gray-900 text-gray-100 text-xs rounded-xl px-4 py-3 mt-2 overflow-x-auto whitespace-pre-wrap break-all">{`SUPABASE_URL=https://<ref>.supabase.co \
-SUPABASE_SERVICE_ROLE_KEY=<service_role> \
-npm run import:aifa   # Italia AIFA, ~160.000 confezioni
-npm run import:ema    # Europa EMA, farmaci centralizzati
-npm run import:us-fda # USA openFDA NDC
-# Russia: nessun catalogo aperto verificato, inserimento manuale (DataMatrix RU = solo GTIN/seriale)`}</pre>
+              <pre className="bg-gray-900 text-gray-100 text-xs rounded-xl px-4 py-3 mt-2 overflow-x-auto whitespace-pre-wrap break-all">{t('setup.catalog_commands')}</pre>
               <p className="text-gray-500 mt-2">
-                La chiave <strong>service_role</strong> (Settings &gt; API Keys) va usata <strong>solo in quel comando
-                da terminale</strong>, mai incollata qui nel browser. Senza import l'app funziona lo stesso:
-                scansione e inserimento manuale restano disponibili, senza riconoscimento automatico.
-                Dati: AIFA CC BY 4.0, EMA con attribuzione, openFDA CC0.
+                <Trans i18nKey="setup.catalog_note" components={{ strong: <strong /> }} />
               </p>
             </div>
           </li>
@@ -257,7 +270,7 @@ npm run import:us-fda # USA openFDA NDC
                 onClick={() => { window.location.href = window.location.pathname; }}
                 className="text-gray-500 hover:text-teal-700 font-medium"
               >
-                Annulla e torna all’app
+                {t('setup.cancel_and_return')}
               </button>
             )}
             {supabaseConfig?.source === 'runtime' && (
@@ -266,7 +279,7 @@ npm run import:us-fda # USA openFDA NDC
                 onClick={handleDisconnect}
                 className="text-red-600 hover:text-red-700 font-medium inline-flex items-center gap-2"
               >
-                <Trash2 size={16} /> Scollega database salvato
+                <Trash2 size={16} /> {t('setup.disconnect_saved')}
               </button>
             )}
           </div>

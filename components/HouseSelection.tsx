@@ -72,7 +72,7 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
             }
         } catch (error: any) {
             console.error("Failed to create house", error);
-            alert(`Errore durante la creazione della casa: ${error.message || 'Sconosciuto'}`);
+            alert(t('house_selection.create_house_error', { message: error.message || t('common.unknown') }));
         }
     };
 
@@ -93,7 +93,7 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
             setEditName('');
         } catch (error) {
             console.error("Failed to update house", error);
-            alert("Errore durante la modifica della casa.");
+            alert(t('house_selection.update_house_error'));
         }
     };
 
@@ -111,7 +111,7 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
                 setHouses(houses.filter(h => h.id !== houseId));
             } catch (error) {
                 console.error("Failed to delete house", error);
-                alert("Errore durante l'eliminazione della casa.");
+                alert(t('house_selection.delete_house_error'));
             }
         }
     };
@@ -128,6 +128,7 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
                             <button
                                 onClick={() => setIsSettingsOpen(!isSettingsOpen)}
                                 className={`p-2 rounded-full transition-colors ${isSettingsOpen ? 'bg-teal-100 text-teal-700' : 'hover:bg-gray-100 text-gray-400 hover:text-gray-600'}`}
+                                title={t('common.settings')}
                             >
                                 <Settings size={20} />
                             </button>
@@ -143,13 +144,13 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
 
                                         {/* Database collegato (self-hosted) */}
                                         <div className="bg-gray-50 rounded-lg p-3 mb-2 border border-gray-100">
-                                            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Database</div>
-                                            <p className="text-xs text-gray-500 mb-2">I dati sono sul progetto Supabase collegato in questo browser.</p>
+                                            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">{t('house_selection.database')}</div>
+                                            <p className="text-xs text-gray-500 mb-2">{t('house_selection.database_description')}</p>
                                             <button
                                                 onClick={() => { window.location.href = `${window.location.pathname}?setup=1`; }}
                                                 className="w-full py-1.5 bg-teal-600 text-white text-xs font-bold rounded-md hover:bg-teal-700 transition flex items-center justify-center gap-2"
                                             >
-                                                <Database size={14} /> Cambia database
+                                                <Database size={14} /> {t('house_selection.change_database')}
                                             </button>
                                         </div>
 
@@ -161,7 +162,7 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
                                         <div className="px-3 py-2 flex items-center justify-between">
                                             <div className="flex items-center gap-2 text-sm text-gray-600">
                                                 <Languages size={16} />
-                                                <span className="text-xs font-medium uppercase text-gray-400">Lingua</span>
+                                                <span className="text-xs font-medium uppercase text-gray-400">{t('common.language')}</span>
                                             </div>
                                             <div className="flex gap-1">
                                                 <button
@@ -257,8 +258,8 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
                                                 className="flex-1 min-w-0 px-2 py-1 border border-teal-300 rounded focus:ring-1 focus:ring-teal-500 outline-none text-lg font-semibold"
                                                 autoFocus
                                             />
-                                            <button onClick={(e) => handleUpdateHouse(e, house.id)} className="p-1 shrink-0 text-green-600 hover:bg-green-50 rounded"><Check size={20} /></button>
-                                            <button onClick={handleCancelEdit} className="p-1 shrink-0 text-red-500 hover:bg-red-50 rounded"><X size={20} /></button>
+                                            <button onClick={(e) => handleUpdateHouse(e, house.id)} className="p-1 shrink-0 text-green-600 hover:bg-green-50 rounded" title={t('common.save')}><Check size={20} /></button>
+                                            <button onClick={handleCancelEdit} className="p-1 shrink-0 text-red-500 hover:bg-red-50 rounded" title={t('common.cancel')}><X size={20} /></button>
                                         </div>
                                     ) : (
                                         <>
@@ -347,12 +348,12 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
 
                             <div className="mb-6">
                                 <label className="block text-xs font-bold text-gray-400 uppercase mb-2 text-left">
-                                    Conferma la tua email: {userEmail && <span className="text-gray-600">{userEmail}</span>}
+                                    {t('house_selection.confirm_email')} {userEmail && <span className="text-gray-600">{userEmail}</span>}
                                 </label>
                                 <input
                                     type="email"
                                     className="w-full px-4 py-3 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-red-500 transition-all text-sm"
-                                    placeholder="Inserisci la tua email..."
+                                    placeholder={t('house_selection.email_placeholder')}
                                     value={deleteEmailConfirmation}
                                     onChange={(e) => setDeleteEmailConfirmation(e.target.value)}
                                 />
@@ -362,7 +363,7 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
                                 <button
                                     onClick={async () => {
                                         if (deleteEmailConfirmation !== userEmail) {
-                                            alert("L'indirizzo email non coincide.");
+                                            alert(t('house_selection.email_mismatch'));
                                             return;
                                         }
                                         if (confirm(t('house_selection.delete_account_final_confirm'))) {
@@ -400,7 +401,7 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
 
             <footer className="py-6 text-center">
                 <p className="text-[10px] text-gray-400 font-medium uppercase tracking-widest">
-                    Prodotto da <span className="text-teal-600 font-bold">Appificium</span>
+                    {t('common.made_by')} <span className="text-teal-600 font-bold">Appificium</span>
                 </p>
             </footer>
         </div>
