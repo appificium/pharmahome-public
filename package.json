@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "import:aifa": "node scripts/import-aifa.mjs"
+    "import:aifa": "node scripts/import-aifa.mjs",
+    "import:ema": "node scripts/import-ema.mjs",
+    "import:us-fda": "node scripts/import-us-fda.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.89.0",
