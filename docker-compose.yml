@@ -1,12 +1,24 @@
-# PharmaHome — demo su VPS dietro Caddy.
+# PharmaHome — istanza su VPS dietro Caddy (es. Hostinger).
+# Configurazione consigliata: copia .env.example in .env accanto a questo
+# file e compila SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY del TUO progetto.
+# Così ogni browser (anche incognito e telefoni dei familiari) apre la
+# stessa istanza e va diretto al login, senza wizard.
+# Senza .env l'app mostra il setup guidato nel browser (fallback).
 # Il container non pubblica porte: è raggiungibile solo dalla rete Docker
-# condivisa con Caddy (shared-network), come FabaTools dopo il contenimento.
-# Per debug locale si può scommentare la riga ports (solo localhost).
+# condivisa con Caddy (shared-network). Per debug locale scommenta ports.
 services:
   pharmahome:
     build: .
     container_name: pharmahome_app
     restart: unless-stopped
+    environment:
+      # Chiave PUBBLICA (sb_publishable_... o legacy anon): mai sb_secret_
+      # né service_role. La sicurezza dei dati è nelle policy RLS.
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
+      PHARMAHOME_INSTANCE_NAME: ${PHARMAHOME_INSTANCE_NAME:-PharmaHome}
+      PHARMAHOME_ALLOW_SIGNUPS: ${PHARMAHOME_ALLOW_SIGNUPS:-true}
+      PHARMAHOME_HOSTED_MODE: ${PHARMAHOME_HOSTED_MODE:-false}
     # ports:
     #   - "127.0.0.1:8080:80"
     networks:

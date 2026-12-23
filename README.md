@@ -8,15 +8,49 @@ cataloghi ufficiali importati (Italia AIFA, Europa EMA, USA openFDA),
 anche di più paesi insieme nella stessa casa: famiglie internazionali ed
 expat hanno spesso farmaci di paesi diversi in armadietto.
 
-PharmaHome è pensata per il **self-hosting**: ogni utente collega il proprio
-progetto [Supabase](https://supabase.com), separato da quello degli altri.
+PharmaHome è pensata per il **self-hosting con modello ibrido**: chi
+scarica la repo la mette sulla propria VPS (es. Hostinger), configura una
+volta il proprio progetto [Supabase](https://supabase.com) **lato server** e
+invita i familiari con il link del sito: loro si registrano e vedono le case
+condivise, senza configurare nessun database sul telefono. La stessa
+istanza può ospitare più famiglie (hosted multi-tenant, isolamento per casa
+via Row Level Security) per chi non vuole crearsi un proprio Supabase:
+vedi [docs/HOSTED.md](docs/HOSTED.md). Nessun pagamento è integrato.
 Nessuna chiave API di terze parti è richiesta e nessuna foto viene inviata a
 servizi di intelligenza artificiale.
 
-## Primo avvio: setup guidato
+## Configurazione lato server (consigliata)
 
-Al primo avvio, se non è collegato nessun database, l'app mostra una
-schermata di setup guidata:
+1. Crea un progetto Supabase e nel **SQL Editor** esegui
+   `supabase/install.sql`.
+2. Copia `.env.example` in `.env` accanto a `docker-compose.yml` e compila
+   `SUPABASE_URL` (Settings > Data API, senza `/rest/v1/`) e
+   `SUPABASE_PUBLISHABLE_KEY` (Settings > API Keys: Publishable key
+   `sb_publishable_...` o legacy anon public). Mai `service_role` o
+   `sb_secret_...`: il container rifiuta di pubblicare una chiave segreta.
+3. Facoltativo: `PHARMAHOME_INSTANCE_NAME` (nome istanza),
+   `PHARMAHOME_ALLOW_SIGNUPS` (`true`/`false`),
+   `PHARMAHOME_HOSTED_MODE` (`true` se ospiti altre famiglie).
+4. `docker compose up -d --build`: all'avvio il container genera la
+   configurazione pubblica del browser dalle variabili d'ambiente, quindi
+   ogni browser, anche in incognito, apre la stessa istanza e va diretto
+   al login. Per cambiare database basta modificare `.env` e riavviare il
+   container, senza rebuild.
+
+Precedenza della configurazione: **server > setup guidato nel browser >
+variabili build-time** `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`.
+
+### Invitare i familiari
+
+Con la configurazione lato server il flusso è: invii ai familiari il link
+del sito (in app: gestione membri > **Copia link del sito**), loro si
+registrano scegliendo uno username, te lo comunicano e tu li aggiungi alla
+casa dalla gestione membri. Da quel momento vedono gli stessi farmaci.
+
+## Primo avvio senza server: setup guidato (fallback)
+
+Se il server non è configurato, al primo avvio l'app mostra una schermata
+di setup guidata per collegare un Supabase nel browser:
 
 1. Crea un progetto Supabase gratuito su [database.new](https://database.new).
 2. Nel **SQL Editor** del progetto esegui `supabase/install.sql`
@@ -29,12 +63,10 @@ schermata di setup guidata:
 4. Premi **Testa connessione**: l'app verifica progetto, chiave e tabelle,
    poi salva la configurazione solo nel browser (localStorage).
 
-Per cambiare o scollegare il database: menu impostazioni > **Cambia
-database**, oppure apri l'app con `?setup=1`.
-
-In alternativa per sviluppatori, la configurazione può arrivare da variabili
-build-time `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (vedi
-`.env.example`); la configurazione salvata dal setup guidato ha precedenza.
+Per cambiare o scollegare il database del browser: menu impostazioni >
+**Cambia database**, oppure apri l'app con `?setup=1`. Se l'istanza è
+configurata lato server, quella configurazione ha precedenza e il cambio
+database nel browser non è proposto.
 
 ## Catalogo farmaci AIFA e scansione barcode (facoltativo)
 
@@ -155,9 +187,17 @@ Poi segui il setup guidato nel browser.
 
 ## Deploy su VPS (Docker + Caddy)
 
+Esempio su VPS Hostinger o equivalente: clona la repo, crea il progetto
+Supabase ed esegui `supabase/install.sql`, copia `.env.example` in `.env`
+con URL e chiave publishable del tuo progetto, poi:
+
 ```bash
 docker compose up -d --build
 ```
+
+Verifica: apri il sito in finestra anonima. Devi arrivare diretto al login
+(in inglese di default), senza wizard di connessione database. Poi registra
+il primo account, crea la casa e invita i familiari con il link del sito.
 
 Il `docker-compose.yml` non pubblica porte: il container sta sulla rete
 Docker esterna `shared-network`, la stessa del reverse proxy Caddy.

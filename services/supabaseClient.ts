@@ -1,10 +1,11 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import i18n from '../i18n';
+import { readServerInstanceConfig } from './instanceConfig';
 
 export interface SupabaseConfig {
   url: string;
   anonKey: string;
-  source: 'runtime' | 'env';
+  source: 'server' | 'runtime' | 'env';
 }
 
 export type ConfigValidation =
@@ -92,6 +93,7 @@ export function validateSupabaseConfig(rawUrl: string, rawAnonKey: string): Conf
 }
 
 function readRuntimeConfig(): SupabaseConfig | null {
+  if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
@@ -112,8 +114,43 @@ function readEnvConfig(): SupabaseConfig | null {
   return validated.ok ? { url: validated.url, anonKey: validated.anonKey, source: 'env' } : null;
 }
 
-// Precedenza: configurazione salvata dal setup guidato > variabili build-time.
-export const supabaseConfig: SupabaseConfig | null = readRuntimeConfig() ?? readEnvConfig();
+export interface SupabaseConfigCandidates {
+  server?: { url?: unknown; anonKey?: unknown } | null;
+  runtime?: { url?: unknown; anonKey?: unknown } | null;
+  env?: { url?: unknown; anonKey?: unknown } | null;
+}
+
+function validatedCandidate(
+  candidate: { url?: unknown; anonKey?: unknown } | null | undefined,
+  source: SupabaseConfig['source'],
+): SupabaseConfig | null {
+  if (typeof candidate?.url !== 'string' || typeof candidate.anonKey !== 'string') return null;
+  const validated = validateSupabaseConfig(candidate.url, candidate.anonKey);
+  return validated.ok ? { url: validated.url, anonKey: validated.anonKey, source } : null;
+}
+
+/**
+ * Precedence: server/container configuration > browser setup wizard >
+ * legacy build-time variables. Invalid or secret server keys are rejected
+ * by validateSupabaseConfig and never reach createClient.
+ */
+export function resolveSupabaseConfig(candidates: SupabaseConfigCandidates): SupabaseConfig | null {
+  return validatedCandidate(candidates.server, 'server')
+    ?? validatedCandidate(candidates.runtime, 'runtime')
+    ?? validatedCandidate(candidates.env, 'env');
+}
+
+function readServerConfig(): SupabaseConfig | null {
+  const raw = readServerInstanceConfig();
+  return validatedCandidate(
+    { url: raw?.supabaseUrl, anonKey: raw?.supabasePublishableKey },
+    'server',
+  );
+}
+
+export const supabaseConfig: SupabaseConfig | null =
+  readServerConfig() ?? readRuntimeConfig() ?? readEnvConfig();
+export const isServerManagedConfig = supabaseConfig?.source === 'server';
 export const isSupabaseConfigured = supabaseConfig !== null;
 
 export function saveRuntimeSupabaseConfig(url: string, anonKey: string): ConfigValidation {

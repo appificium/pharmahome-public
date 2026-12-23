@@ -1,8 +1,11 @@
 # Guida: collega il tuo Supabase a PharmaHome
 
-PharmaHome è self-hosted: i dati stanno sul **tuo** progetto Supabase.
-La strada consigliata è il setup guidato in-app al primo avvio; questa
-guida riassume gli stessi passi.
+PharmaHome è self-hosted con modello ibrido: i dati stanno sul progetto
+Supabase dell'istanza. La strada consigliata è configurarlo **lato server**
+(variabili `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` in `.env` accanto a
+`docker-compose.yml`, vedi README): ogni browser e i familiari invitati
+vanno diretti al login. Il setup guidato in-app resta il fallback senza
+configurazione server; questa guida riassume entrambi i passi.
 
 ## 1. Crea il progetto
 1. Vai su [database.new](https://database.new) e crea un nuovo progetto.
@@ -25,8 +28,11 @@ guida riassume gli stessi passi.
 2. Incollali nel setup guidato dell'app e premi **Testa connessione**:
    l'app distingue progetto irraggiungibile, chiave errata e tabelle
    mancanti.
-3. Salva: la configurazione resta solo nel tuo browser. Per cambiarla:
-   impostazioni > **Cambia database**, oppure `?setup=1`.
+3. Consigliato: metti URL e chiave publishable in `.env` sul server e
+   riavvia il container: vale per tutti i browser. In alternativa incollali
+   nel setup guidato: la configurazione resta solo in quel browser
+   (impostazioni > **Cambia database**, oppure `?setup=1`) e ha precedenza
+   più bassa di quella lato server.
 
 ## 4. Impostazioni Auth consigliate
 Nella dashboard Supabase, Authentication:
@@ -67,7 +73,8 @@ Dati AIFA — Agenzia Italiana del Farmaco
 (<https://drive.aifa.gov.it/farmaci/confezioni_fornitura.csv>), licenza
 CC BY 4.0.
 
-## Alternativa sviluppatori: variabili build-time
-Copia `.env.example` in `.env` con URL e anon key del tuo progetto prima di
-`npm run dev` / build. La configurazione salvata dal setup guidato ha
-precedenza su queste variabili.
+## Alternative sviluppatori
+Per sviluppo locale senza Docker restano supportate le variabili build-time
+`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`. Precedenza completa:
+configurazione lato server > setup guidato nel browser > build-time.
+Per ospitare altre famiglie vedi `docs/HOSTED.md`.

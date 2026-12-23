@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { isServerManagedConfig } from '../services/supabaseClient';
 import { House } from '../types';
 import { getHousesForUser, createHouse, deleteHouse, updateHouse, deleteUserAccount } from '../services/storage';
 import { Home, Plus, Loader2, Trash2, Edit2, Check, X, Settings, LogOut, AlertTriangle, FileText, Shield, Languages, Database } from 'lucide-react';
@@ -146,12 +147,14 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
                                         <div className="bg-gray-50 rounded-lg p-3 mb-2 border border-gray-100">
                                             <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">{t('house_selection.database')}</div>
                                             <p className="text-xs text-gray-500 mb-2">{t('house_selection.database_description')}</p>
+                                            {!isServerManagedConfig && (
                                             <button
                                                 onClick={() => { window.location.href = `${window.location.pathname}?setup=1`; }}
                                                 className="w-full py-1.5 bg-teal-600 text-white text-xs font-bold rounded-md hover:bg-teal-700 transition flex items-center justify-center gap-2"
                                             >
                                                 <Database size={14} /> {t('house_selection.change_database')}
                                             </button>
+                                            )}
                                         </div>
 
                                         <CatalogSettings />

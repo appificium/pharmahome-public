@@ -112,7 +112,11 @@
         "password_updated": "Password updated successfully!",
         "password_update_error": "Error while updating the password.",
         "updating": "Updating...",
-        "update_password": "Update Password"
+        "update_password": "Update Password",
+        "invite_family_title": "Invite a family member",
+        "invite_family_body": "Send them this site link. They register here, then tell you their username: add it above and they will see this house. No database setup is needed on their phone.",
+        "copy_invite_link": "Copy site link",
+        "invite_link_copied": "Link copied"
     },
     "medicine_form": {
         "edit_title": "Edit Medicine",
@@ -287,7 +291,10 @@
         "catalog_note": "The <strong>service_role</strong> key (Settings > API Keys) must be used <strong>only in that terminal command</strong>, never pasted here in the browser. Without the import the app still works: scanning and manual entry remain available, without automatic recognition. Data: AIFA CC BY 4.0, EMA with attribution, openFDA CC0.",
         "disconnect_confirm": "Disconnect the database saved in this browser? The data on your Supabase will not be deleted.",
         "cancel_and_return": "Cancel and go back to the app",
-        "disconnect_saved": "Disconnect saved database"
+        "disconnect_saved": "Disconnect saved database",
+        "server_managed_title": "Database configured by the server",
+        "server_managed_body": "This instance already uses the database configured by its administrator, so every browser opens the same PharmaHome. To use another database, change the server environment variables and restart the container.",
+        "server_managed_return": "Back to PharmaHome"
     },
     "login": {
         "subtitle_reset": "Reset your password",
@@ -310,7 +317,8 @@
         "change_database": "Change database",
         "username_required": "A username is required to sign up.",
         "signup_completed_alert": "Sign-up complete! Check your email to confirm your account (if required), or sign in.",
-        "auth_error": "Authentication error."
+        "auth_error": "Authentication error.",
+        "signups_closed": "Registrations are closed on this instance. Ask the administrator for an account."
     },
     "legal": {
         "close": "Close",
