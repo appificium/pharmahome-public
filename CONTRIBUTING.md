@@ -30,7 +30,8 @@ Use your own throwaway Supabase project for testing; run
 `supabase/install.sql` in its SQL Editor first.
 
 Before opening a pull request, make sure `npm test` and `npm run build`
-pass. CI runs the same checks on every push and pull request. New interface
+pass. CI is defined in `docs/CI.md` until a maintainer activates it as
+`.github/workflows/ci.yml`; it runs the same checks. New interface
 strings must be added to all three locales (`locales/en.json`,
 `locales/it.json`, `locales/ru.json`); a test enforces key parity.
 
