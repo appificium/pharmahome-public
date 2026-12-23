@@ -15,6 +15,7 @@ import {
   type ZoomRange,
 } from '../services/cameraFocus';
 import { parseBarcode } from '../services/barcode';
+import { useTranslation } from 'react-i18next';
 
 interface BarcodeScannerProps {
   /** Testo grezzo letto dal codice (o digitato a mano), una sola volta. */
@@ -27,13 +28,13 @@ interface BarcodeScannerProps {
 // Formati: DataMatrix GS1 delle nuove confezioni, Code 39 del bollino
 // Code 32, EAN-13 retail, Code 128. In basso, fallback con inserimento
 // manuale del codice AIC (o Code 32 / A+9 cifre / EAN-13).
-// Testi in italiano hardcoded come Camera.tsx e SetupWizard.
 const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
+  const { t } = useTranslation();
   const reactId = useId().replace(/[^a-zA-Z0-9]/g, '');
   const elementId = `barcode-scanner-${reactId}`;
-  const [error, setError] = useState('');
+  const [error, setError] = useState(''); // chiave i18n, '' = nessun errore
   const [manualCode, setManualCode] = useState('');
-  const [manualError, setManualError] = useState('');
+  const [manualError, setManualError] = useState(''); // chiave i18n
   const [torchOn, setTorchOn] = useState(false);
   const [torchSupported, setTorchSupported] = useState(false);
   const [focusSupported, setFocusSupported] = useState(false);
@@ -58,10 +59,7 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
 
     const start = async () => {
       if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-        setError(
-          'Fotocamera non disponibile: serve una connessione sicura (HTTPS). ' +
-            'Puoi digitare il codice AIC a mano qui sotto.',
-        );
+        setError('scanner.camera_unavailable_https');
         return;
       }
       try {
@@ -134,17 +132,13 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
         console.error(err);
         const message = err instanceof Error ? `${err.name} ${err.message}` : String(err);
         if (/NotAllowedError|SecurityError|permission/i.test(message)) {
-          setError(
-            'Permesso fotocamera negato o bloccato dal sito (controlla il permesso del browser ' +
-              'e che il server invii Permissions-Policy camera=(self)). ' +
-              'Puoi digitare il codice AIC a mano qui sotto.',
-          );
+          setError('scanner.permission_denied');
         } else if (/NotFoundError|OverconstrainedError|no camera|not found/i.test(message)) {
-          setError('Nessuna fotocamera disponibile su questo dispositivo. Puoi digitare il codice AIC a mano qui sotto.');
+          setError('scanner.no_camera');
         } else if (/NotReadableError|in use|busy/i.test(message)) {
-          setError('Fotocamera occupata da un\'altra app. Chiudila e riprova, oppure digita il codice AIC a mano qui sotto.');
+          setError('scanner.camera_busy');
         } else {
-          setError('Impossibile avviare la scansione. Puoi digitare il codice AIC a mano qui sotto.');
+          setError('scanner.start_failed');
         }
       }
     };
@@ -172,7 +166,7 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
 
   const applyToScanner = (constraints: MediaTrackConstraints | null) =>
     applyBestEffort(
-      (c) => scannerRef.current?.applyVideoConstraints(c) ?? Promise.reject(new Error('scanner fermo')),
+      (c) => scannerRef.current?.applyVideoConstraints(c) ?? Promise.reject(new Error('scanner stopped')),
       constraints,
     );
 
@@ -210,10 +204,7 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
     const code = manualCode.trim();
     if (!code) return;
     if (parseBarcode(code).format === 'unknown') {
-      setManualError(
-        'Codice non riconosciuto: inserisci il codice AIC a 9 cifre (o 8 senza lo zero iniziale), ' +
-          'il codice del bollino o l\'EAN-13. Controlla la cifra di controllo.',
-      );
+      setManualError('scanner.manual_code_unrecognized');
       return;
     }
     setManualError('');
@@ -227,13 +218,13 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
     <div className="fixed inset-0 z-50 bg-black flex flex-col">
       <div className="flex items-center justify-between p-4">
         <p className="text-white font-semibold flex items-center gap-2">
-          <ScanBarcode size={20} /> Scansiona il codice sulla confezione
+          <ScanBarcode size={20} /> {t('scanner.title')}
         </p>
         <button
           type="button"
           onClick={onClose}
           className="text-white p-2 bg-white/10 rounded-full"
-          aria-label="Chiudi scanner"
+          aria-label={t('scanner.close')}
         >
           <X size={24} />
         </button>
@@ -242,7 +233,7 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
       <div className="flex-1 overflow-y-auto px-4 pb-6">
         {error ? (
           <p className="text-white text-center bg-red-900/60 border border-red-700 rounded-xl px-4 py-3 max-w-md mx-auto">
-            {error}
+            {t(error)}
           </p>
         ) : (
           <>
@@ -266,7 +257,7 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
                   onClick={handleRefocus}
                   className="flex items-center gap-2 px-3 py-2 bg-white/10 text-white rounded-lg text-sm"
                 >
-                  <Focus size={18} /> Rimetti a fuoco
+                  <Focus size={18} /> {t('common.refocus')}
                 </button>
               )}
               {torchSupported && (
@@ -277,12 +268,12 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
                   aria-pressed={torchOn}
                 >
                   {torchOn ? <FlashlightOff size={18} /> : <Flashlight size={18} />}
-                  {torchOn ? 'Spegni torcia' : 'Torcia'}
+                  {torchOn ? t('common.torch_off') : t('common.torch')}
                 </button>
               )}
               {zoom && (
                 <label className="flex items-center gap-2 text-white/80 text-sm">
-                  Zoom
+                  {t('common.zoom')}
                   <input
                     type="range"
                     min={zoom.min}
@@ -296,16 +287,14 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
               )}
             </div>
             <p className="text-white/70 text-sm text-center mt-3 max-w-md mx-auto">
-              Inquadra il DataMatrix, il bollino o il codice a barre della confezione.
-              Tieni il telefono a circa 15-20 cm, con buona luce, e tocca il codice
-              sullo schermo per mettere a fuoco.
+              {t('scanner.instructions')}
             </p>
           </>
         )}
 
         <div className="max-w-md mx-auto mt-6 bg-white/10 rounded-xl p-4">
           <label htmlFor={`${elementId}-manual`} className="block text-white text-sm font-medium mb-2">
-            Oppure digita il codice AIC
+            {t('scanner.manual_label')}
           </label>
           <div className="flex gap-2">
             <input
@@ -316,7 +305,7 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
               autoCapitalize="characters"
               spellCheck={false}
               className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-white text-gray-900 outline-none focus:ring-2 focus:ring-teal-400"
-              placeholder="es. 012345676"
+              placeholder={t('scanner.manual_placeholder')}
               value={manualCode}
               onChange={(e) => {
                 setManualCode(e.target.value);
@@ -334,10 +323,10 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({ onScan, onClose }) => {
               onClick={handleManualSubmit}
               className="px-4 py-2 bg-teal-600 text-white rounded-lg font-medium hover:bg-teal-700 transition-colors"
             >
-              Usa codice
+              {t('scanner.use_code')}
             </button>
           </div>
-          {manualError && <p className="text-red-300 text-sm mt-2">{manualError}</p>}
+          {manualError && <p className="text-red-300 text-sm mt-2">{t(manualError)}</p>}
         </div>
       </div>
     </div>

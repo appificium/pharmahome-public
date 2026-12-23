@@ -1,6 +1,8 @@
+import i18n from '../i18n';
+
 export const requestNotificationPermission = async (): Promise<boolean> => {
     if (!("Notification" in window)) {
-        console.warn("This browser does not support desktop notification");
+        console.warn(i18n.t('notifications.unsupported'));
         return false;
     }
 

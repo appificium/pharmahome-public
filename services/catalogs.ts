@@ -1,6 +1,6 @@
 import { CatalogMedicine, InstalledCatalog } from '../types';
 import { supabase } from './supabaseClient';
-import { atcTherapeuticClass } from './atc';
+import { atcTherapeuticClass, AtcLanguage } from './atc';
 
 // Architettura multi-catalogo: più cataloghi nazionali/regionali attivi
 // insieme nella stessa installazione (es. farmaci IT + US + RU in casa).
@@ -155,7 +155,7 @@ export function catalogMedicineName(m: CatalogMedicine): string {
   return (m.description ? `${m.name} ${m.description}` : m.name).trim().slice(0, 200);
 }
 
-export function catalogMedicineDescription(m: CatalogMedicine): string {
-  return [atcTherapeuticClass(m.codiceAtc), m.activeIngredient, m.form]
+export function catalogMedicineDescription(m: CatalogMedicine, language: AtcLanguage = 'en'): string {
+  return [atcTherapeuticClass(m.codiceAtc, language), m.activeIngredient, m.form]
     .filter((p): p is string => Boolean(p && p.trim())).join(' · ').slice(0, 500);
 }

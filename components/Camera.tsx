@@ -14,6 +14,7 @@ import {
   type ExtendedTrackCapabilities,
   type ZoomRange,
 } from '../services/cameraFocus';
+import { useTranslation } from 'react-i18next';
 
 interface CameraProps {
   onCapture: (base64: string) => void;
@@ -21,9 +22,10 @@ interface CameraProps {
 }
 
 const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
+  const { t } = useTranslation();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [error, setError] = useState<string>('');
+  const [error, setError] = useState<string>(''); // chiave i18n, '' = nessun errore
   const [torchOn, setTorchOn] = useState(false);
   const [torchSupported, setTorchSupported] = useState(false);
   const [focusSupported, setFocusSupported] = useState(false);
@@ -40,7 +42,7 @@ const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
     const startCamera = async () => {
       try {
         if (!navigator.mediaDevices?.getUserMedia) {
-          throw new DOMException('getUserMedia non disponibile', 'NotSupportedError');
+          throw new DOMException('getUserMedia not available', 'NotSupportedError');
         }
         try {
           stream = await navigator.mediaDevices.getUserMedia({ video: buildVideoConstraints() });
@@ -81,13 +83,13 @@ const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
         console.error(err);
         const name = err instanceof DOMException ? err.name : '';
         if (name === 'NotAllowedError' || name === 'SecurityError') {
-          setError('Permesso fotocamera negato o bloccato dal sito (controlla il permesso del browser e che il server invii Permissions-Policy camera=(self)). Puoi caricare una foto dal dispositivo.');
+          setError('camera.permission_denied');
         } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
-          setError('Nessuna fotocamera disponibile su questo dispositivo. Puoi caricare una foto dal dispositivo.');
+          setError('camera.no_camera');
         } else if (name === 'NotReadableError') {
-          setError('Fotocamera occupata da un\'altra app. Chiudila e riprova, oppure carica una foto dal dispositivo.');
+          setError('camera.camera_busy');
         } else {
-          setError('Impossibile accedere alla fotocamera. Puoi caricare una foto dal dispositivo.');
+          setError('camera.access_failed');
         }
       }
     };
@@ -115,7 +117,7 @@ const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
 
   const applyToTrack = (constraints: MediaTrackConstraints | null) =>
     applyBestEffort(
-      (c) => trackRef.current?.applyConstraints(c) ?? Promise.reject(new Error('traccia assente')),
+      (c) => trackRef.current?.applyConstraints(c) ?? Promise.reject(new Error('no video track')),
       constraints,
     );
 
@@ -167,10 +169,10 @@ const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
     <div className="fixed inset-0 z-50 bg-black flex flex-col items-center justify-center">
       {error ? (
         <div className="text-white p-4 text-center">
-            <p className="mb-4">{error}</p>
+            <p className="mb-4">{t(error)}</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <label className="px-4 py-2 bg-teal-600 rounded cursor-pointer">
-                Carica foto
+                {t('medicine_form.upload_photo')}
                 <input
                   type="file"
                   accept="image/*"
@@ -179,7 +181,7 @@ const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
                   onChange={(e) => handleFileFallback(e.target.files?.[0])}
                 />
               </label>
-              <button onClick={onClose} className="px-4 py-2 bg-gray-700 rounded">Chiudi</button>
+              <button onClick={onClose} className="px-4 py-2 bg-gray-700 rounded">{t('common.close')}</button>
             </div>
         </div>
       ) : (
@@ -194,7 +196,7 @@ const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
              />
              {/* Overlay guide */}
              <div className="absolute border-2 border-white/50 w-64 h-64 rounded-xl pointer-events-none z-10 flex items-center justify-center">
-                <p className="text-white/70 text-sm mt-32 font-semibold">Inquadra la scatola</p>
+                <p className="text-white/70 text-sm mt-32 font-semibold">{t('camera.frame_box')}</p>
              </div>
              
              {tapPoint && (
@@ -205,12 +207,12 @@ const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
              )}
              <div className="absolute top-4 left-4 z-20 flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                {focusSupported && (
-                 <button onClick={handleRefocus} className="text-white p-2 bg-black/40 rounded-full" aria-label="Rimetti a fuoco">
+                 <button onClick={handleRefocus} className="text-white p-2 bg-black/40 rounded-full" aria-label={t('common.refocus')}>
                    <Focus size={22} />
                  </button>
                )}
                {torchSupported && (
-                 <button onClick={handleTorch} className="text-white p-2 bg-black/40 rounded-full" aria-label="Torcia" aria-pressed={torchOn}>
+                 <button onClick={handleTorch} className="text-white p-2 bg-black/40 rounded-full" aria-label={torchOn ? t('common.torch_off') : t('common.torch')} aria-pressed={torchOn}>
                    {torchOn ? <FlashlightOff size={22} /> : <Flashlight size={22} />}
                  </button>
                )}
@@ -223,12 +225,13 @@ const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
                    value={zoomValue}
                    onChange={(e) => void handleZoom(Number(e.target.value))}
                    className="w-24 accent-teal-400"
-                   aria-label="Zoom"
+                   aria-label={t('common.zoom')}
                  />
                )}
              </div>
-             <button 
+             <button
                onClick={onClose}
+               aria-label={t('common.close')}
                className="absolute top-4 right-4 z-20 text-white p-2 bg-black/40 rounded-full"
              >
                <X size={24} />
@@ -237,8 +240,9 @@ const Camera: React.FC<CameraProps> = ({ onCapture, onClose }) => {
 
           <div className="absolute bottom-8 w-full flex justify-center z-20">
              <canvas ref={canvasRef} className="hidden" />
-             <button 
+             <button
                onClick={handleCapture}
+               aria-label={t('camera.capture')}
                className="w-20 h-20 rounded-full border-4 border-white flex items-center justify-center bg-white/20 active:bg-white/50 transition"
              >
                <div className="w-16 h-16 bg-white rounded-full"></div>
