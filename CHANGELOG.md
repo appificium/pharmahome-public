@@ -10,7 +10,7 @@ semantic versioning once releases begin.
 
 - AGPL-3.0-only licence, public README (English, with Italian summary),
   security policy, contributing guide, code of conduct, issue/PR templates
-  and CI (test + build on push and pull requests).
+  and documented CI workflow (test + build, pending maintainer activation).
 
 ## [0.1.0] — first public release (draft notes, not yet tagged)
 
