@@ -22,6 +22,7 @@
 
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
+import { registerCatalog, upsertCatalogMedicines } from './catalog-common.mjs';
 
 const DEFAULT_CSV_URL = 'https://drive.aifa.gov.it/farmaci/confezioni_fornitura.csv';
 const BATCH_SIZE = 500;
@@ -242,6 +243,12 @@ async function main() {
   }
 
   const counts = { read: 0, valid: 0, invalidAic: 0, skipped: 0, duplicates: 0, upserted: 0 };
+  if (!args.dryRun) {
+    await registerCatalog(supabaseUrl, serviceKey, {
+      id: 'IT-AIFA', countryCode: 'IT', name: 'AIFA — confezioni farmaci',
+      sourceUrl: DEFAULT_CSV_URL, license: 'CC BY 4.0 (attribuzione AIFA)',
+    }, null);
+  }
   let headerIndex = null;
   let batchByAic = new Map();
   let sample = null;
@@ -255,6 +262,15 @@ async function main() {
       return;
     }
     await upsertBatch(supabaseUrl, serviceKey, batch);
+    // Modello multi-catalogo: stessa confezione anche in catalog_medicines.
+    await upsertCatalogMedicines(supabaseUrl, serviceKey, batch.map((r) => ({
+      catalog_id: 'IT-AIFA', country_code: 'IT', national_code: r.aic,
+      name: r.denominazione, description: r.descrizione, form: r.forma,
+      active_ingredient: r.principio_attivo, holder: r.titolare,
+      codice_atc: r.codice_atc, supply: r.fornitura,
+      leaflet_url: r.link_fi, info_url: r.link_rcp, status: r.stato,
+      gtin: null, extra: {}, updated_at: r.updated_at,
+    })), BATCH_SIZE);
     counts.upserted += batch.length;
     console.log(`  upsert: ${counts.upserted} confezioni`);
   };

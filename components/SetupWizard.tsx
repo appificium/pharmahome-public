@@ -227,19 +227,23 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
           <li className="flex gap-3">
             <span className="flex-none w-7 h-7 rounded-full border-2 border-teal-600 text-teal-700 font-bold flex items-center justify-center">5</span>
             <div className="flex-1">
-              <p className="font-semibold text-gray-800">Facoltativo: catalogo farmaci AIFA</p>
+              <p className="font-semibold text-gray-800">Facoltativo: cataloghi farmaci (più paesi insieme)</p>
               <p className="text-gray-500">
                 Per riconoscere i farmaci da scansione barcode e suggerire i nomi mentre scrivi,
-                importa il catalogo ufficiale AIFA (~160.000 confezioni) dal terminale, nella cartella del progetto:
+                importa uno o più cataloghi dal terminale, nella cartella del progetto. Puoi aggiungerne
+                altri in un secondo momento senza reinstallare (Impostazioni &gt; Cataloghi farmaci):
               </p>
               <pre className="bg-gray-900 text-gray-100 text-xs rounded-xl px-4 py-3 mt-2 overflow-x-auto whitespace-pre-wrap break-all">{`SUPABASE_URL=https://<ref>.supabase.co \
 SUPABASE_SERVICE_ROLE_KEY=<service_role> \
-npm run import:aifa`}</pre>
+npm run import:aifa   # Italia AIFA, ~160.000 confezioni
+npm run import:ema    # Europa EMA, farmaci centralizzati
+npm run import:us-fda # USA openFDA NDC
+# Russia: nessun catalogo aperto verificato, inserimento manuale (DataMatrix RU = solo GTIN/seriale)`}</pre>
               <p className="text-gray-500 mt-2">
                 La chiave <strong>service_role</strong> (Settings &gt; API Keys) va usata <strong>solo in quel comando
                 da terminale</strong>, mai incollata qui nel browser. Senza import l'app funziona lo stesso:
                 scansione e inserimento manuale restano disponibili, senza riconoscimento automatico.
-                Dati AIFA, licenza CC BY 4.0.
+                Dati: AIFA CC BY 4.0, EMA con attribuzione, openFDA CC0.
               </p>
             </div>
           </li>

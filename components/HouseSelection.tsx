@@ -3,6 +3,7 @@ import { House } from '../types';
 import { getHousesForUser, createHouse, deleteHouse, updateHouse, deleteUserAccount } from '../services/storage';
 import { Home, Plus, Loader2, Trash2, Edit2, Check, X, Settings, LogOut, AlertTriangle, FileText, Shield, Languages, Database } from 'lucide-react';
 import LegalModal, { LegalDocType } from './LegalModal';
+import CatalogSettings from './CatalogSettings';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../services/supabaseClient';
 
@@ -138,7 +139,7 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
                                         className="fixed inset-0 z-40"
                                         onClick={() => setIsSettingsOpen(false)}
                                     ></div>
-                                    <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl shadow-2xl border border-gray-100 p-2 z-50 animate-in fade-in slide-in-from-top-2">
+                                    <div className="absolute right-0 top-full mt-2 w-80 max-w-[90vw] max-h-[80vh] overflow-y-auto bg-white rounded-xl shadow-2xl border border-gray-100 p-2 z-50 animate-in fade-in slide-in-from-top-2">
 
                                         {/* Database collegato (self-hosted) */}
                                         <div className="bg-gray-50 rounded-lg p-3 mb-2 border border-gray-100">
@@ -151,6 +152,8 @@ const HouseSelection: React.FC<HouseSelectionProps> = ({ userId, onSelectHouse, 
                                                 <Database size={14} /> Cambia database
                                             </button>
                                         </div>
+
+                                        <CatalogSettings />
 
                                         <hr className="my-1 border-gray-100" />
 

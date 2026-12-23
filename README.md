@@ -3,8 +3,10 @@
 Gestione dell'armadietto dei medicinali di casa: inventario condiviso con la
 famiglia, scadenze, storico smaltimento, multilingua (IT/RU/EN).
 I farmaci si aggiungono anche scansionando il codice sulla confezione
-(DataMatrix GS1, bollino Code 32, EAN-13) con riconoscimento dal catalogo
-ufficiale AIFA, se importato (vedi sotto).
+(DataMatrix GS1, bollino Code 32, EAN-13/UPC-A) con riconoscimento dai
+cataloghi ufficiali importati (Italia AIFA, Europa EMA, USA openFDA),
+anche di più paesi insieme nella stessa casa: famiglie internazionali ed
+expat hanno spesso farmaci di paesi diversi in armadietto.
 
 PharmaHome è pensata per il **self-hosting**: ogni utente collega il proprio
 progetto [Supabase](https://supabase.com), separato da quello degli altri.
@@ -86,6 +88,59 @@ Attribuzione: dati del catalogo da
 [AIFA — Agenzia Italiana del Farmaco](https://www.aifa.gov.it),
 fonte <https://drive.aifa.gov.it/farmaci/confezioni_fornitura.csv>,
 licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.it).
+
+## Multi-catalogo internazionale
+
+Più cataloghi possono essere attivi insieme e aggiunti **in un secondo
+momento senza reinstallare**: riesegui `supabase/install.sql` (idempotente,
+migra i dati AIFA esistenti nel modello generico senza cancellarli) e
+lancia lo script di import del nuovo catalogo dal terminale. In app:
+impostazioni > **Cataloghi farmaci** per vedere gli installati e scegliere
+quali usare nella ricerca. Ogni farmaco salvato ricorda catalogo, paese e
+codice nazionale di origine; l'autocomplete cerca in tutti i cataloghi
+attivi e mostra il paese accanto a ogni risultato.
+
+| Catalogo | Fonte | Licenza | Import | Note |
+|---|---|---|---|---|
+| IT-AIFA | [AIFA confezioni](https://drive.aifa.gov.it/farmaci/confezioni_fornitura.csv) ~160.000 confezioni | CC BY 4.0 | `npm run import:aifa` | AIC, bollino Code 32, DataMatrix AI 716 |
+| EU-EMA | [EMA JSON](https://www.ema.europa.eu/en/documents/report/medicines-output-medicines_json-report_en.json) ~1.570 umani autorizzati | © EMA, attribuzione | `npm run import:ema` | Solo procedura centralizzata: nome, principio attivo, ATC, indicazione, link EPAR. Nessun GTIN/codice nazionale: complemento ai nazionali |
+| US-FDA | [openFDA NDC](https://open.fda.gov/apis/drug/ndc/) bulk ~139.000 prodotti | CC0 | `npm run import:us-fda` | NDC per confezione; barcode UPC-A (number system 3) convertito in candidati NDC |
+| RU-GRLS | [Registro statale](https://grls.rosminzdrav.ru/) | nessun bulk aperto verificato | — | Solo manuale + GS1, vedi sotto |
+
+Scansione instradata per formato: Code 32/AIC → Italia, UPC-A/NDC → USA,
+DataMatrix GS1 → scadenza (AI 17) e lotto (AI 10) universali in ogni
+paese, più codice nazionale (AI 716 in Italia) o GTIN cercati nei
+cataloghi attivi. Il seriale (AI 21) non viene mai salvato.
+
+**Russia**: alla verifica del 22/12/2026 non esiste un equivalente russo
+del catalogo AIFA: l'open data ufficiale GRLS è fermo al 2017, nessuna API
+o download corrente documentati, e le schede GRLS non contengono GTIN.
+I farmaci russi si aggiungono quindi a mano (paese di origine "Russia" nel
+form). Attenzione al DataMatrix Chestny ZNAK: contiene solo GTIN (AI 01) e
+seriale (AI 21), più chiave/crypto (AI 91/92, mai salvati); scadenza e
+lotto NON sono codificati, sono stampati in chiaro e vanno inseriti a
+mano. Se una fonte ufficiale praticabile emergerà, si aggiunge come gli
+altri cataloghi, senza cambiare schema.
+
+### Aggiungere un catalogo paese (guida contributori)
+
+1. Verifica la fonte ufficiale: URL bulk/API, licenza di riuso, campi,
+   codice nazionale e suo rapporto con il barcode sulla confezione.
+   Niente scraping senza licenza chiara.
+2. Scrivi `scripts/import-<paese>.mjs` sul modello di `import-ema.mjs`:
+   scarica, mappa su `catalog_medicines` (catalog_id, country_code,
+   national_code, name, description, form, active_ingredient, holder,
+   codice_atc, supply, leaflet_url, info_url, status, gtin, extra),
+   registra il catalogo in `installed_catalogs` con
+   `scripts/catalog-common.mjs`. Chiave service_role solo da terminale.
+3. Aggiungi la definizione in `CATALOG_DEFINITIONS`
+   (`services/catalogs.ts`) e, se il barcode ha un formato nazionale,
+   il parsing/instradamento in `services/barcode.ts` con test.
+4. Documenta fonte, licenza e attribuzione qui e nel setup guidato.
+
+Roadmap: cataloghi nazionali europei aggiuntivi (es. Francia BDPM,
+Regno Unito dm+d), arricchimento EMA con foglietti in italiano dal JSON
+documenti EPAR, refresh periodico automatico degli import.
 
 ## Avvio locale
 
