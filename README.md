@@ -1,213 +1,108 @@
 # PharmaHome
 
-Gestione dell'armadietto dei medicinali di casa: inventario condiviso con la
-famiglia, scadenze, storico smaltimento, multilingua (IT/RU/EN).
-I farmaci si aggiungono anche scansionando il codice sulla confezione
-(DataMatrix GS1, bollino Code 32, EAN-13/UPC-A) con riconoscimento dai
-cataloghi ufficiali importati (Italia AIFA, Europa EMA, USA openFDA),
-anche di più paesi insieme nella stessa casa: famiglie internazionali ed
-expat hanno spesso farmaci di paesi diversi in armadietto.
+**Self-hosted family medicine cabinet**: track medicines, expiry dates and
+disposal history, scan barcodes/DataMatrix, and share cabinets with your
+family. English by default, with Italian and Russian interfaces
+(IT/RU/EN), and multi-country medicine catalogs that can be active at the
+same time (Italy AIFA, Europe EMA, USA openFDA).
 
-PharmaHome è pensata per il **self-hosting con modello ibrido**: chi
-scarica la repo la mette sulla propria VPS (es. Hostinger), configura una
-volta il proprio progetto [Supabase](https://supabase.com) **lato server** e
-invita i familiari con il link del sito: loro si registrano e vedono le case
-condivise, senza configurare nessun database sul telefono. La stessa
-istanza può ospitare più famiglie (hosted multi-tenant, isolamento per casa
-via Row Level Security) per chi non vuole crearsi un proprio Supabase:
-vedi [docs/HOSTED.md](docs/HOSTED.md). Nessun pagamento è integrato.
-Nessuna chiave API di terze parti è richiesta e nessuna foto viene inviata a
-servizi di intelligenza artificiale.
+> 🇮🇹 [Leggi la presentazione in italiano](README.it.md)
 
-## Configurazione lato server (consigliata)
+PharmaHome is designed for **hybrid self-hosting**. Download the repository,
+run it on your own VPS (for example Hostinger), configure your own
+[Supabase](https://supabase.com) project **once on the server**, and invite
+family members with the site link: they register and immediately see the
+shared cabinets, without configuring a database on each phone. The same
+instance can also host several families (multi-tenant, isolated per cabinet
+through Row Level Security) for people who do not want to create their own
+Supabase project. See [docs/HOSTED.md](docs/HOSTED.md) (Italian). No payment
+system is integrated. No third-party AI API key is required and package
+photos are not sent to AI services.
 
-1. Crea un progetto Supabase e nel **SQL Editor** esegui
-   `supabase/install.sql`.
-2. Copia `.env.example` in `.env` accanto a `docker-compose.yml` e compila
-   `SUPABASE_URL` (Settings > Data API, senza `/rest/v1/`) e
-   `SUPABASE_PUBLISHABLE_KEY` (Settings > API Keys: Publishable key
-   `sb_publishable_...` o legacy anon public). Mai `service_role` o
-   `sb_secret_...`: il container rifiuta di pubblicare una chiave segreta.
-3. Facoltativo: `PHARMAHOME_INSTANCE_NAME` (nome istanza),
-   `PHARMAHOME_ALLOW_SIGNUPS` (`true`/`false`),
-   `PHARMAHOME_HOSTED_MODE` (`true` se ospiti altre famiglie).
-4. `docker compose up -d --build`: all'avvio il container genera la
-   configurazione pubblica del browser dalle variabili d'ambiente, quindi
-   ogni browser, anche in incognito, apre la stessa istanza e va diretto
-   al login. Per cambiare database basta modificare `.env` e riavviare il
-   container, senza rebuild.
+## Features
 
-Precedenza della configurazione: **server > setup guidato nel browser >
-variabili build-time** `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`.
+- Shared household medicine cabinets with member management.
+- Expiry tracking, disposal history, search and CSV export.
+- Barcode scanning with camera focus, torch and zoom controls where the
+  browser supports them: GS1 DataMatrix, Italian Code 32 bollino,
+  EAN-13/UPC-A and US NDC routing.
+- Multi-country catalogs active together and addable later without
+  reinstalling; each saved medicine remembers its catalog, country and
+  national code. Autocomplete searches every active catalog and shows the
+  country next to each result.
+- Therapeutic class pre-filled from the ATC code in the interface language,
+  always editable, with a link to the official AIFA leaflet when available.
+- Complete IT/RU/EN interface, English by default; catalog data remains in
+  the source language.
+- Server-side instance configuration, open/closed sign-ups and instance
+  name; guided in-browser setup remains as a fallback.
 
-### Invitare i familiari
+## Screenshots
 
-Con la configurazione lato server il flusso è: invii ai familiari il link
-del sito (in app: gestione membri > **Copia link del sito**), loro si
-registrano scegliendo uno username, te lo comunicano e tu li aggiungi alla
-casa dalla gestione membri. Da quel momento vedono gli stessi farmaci.
+Screenshots will be added before the first public release, using demo data
+only. Contributions with anonymised screenshots are welcome; never include
+real medicines, people, email addresses or instance URLs.
 
-## Primo avvio senza server: setup guidato (fallback)
+## Quick start with Docker (recommended)
 
-Se il server non è configurato, al primo avvio l'app mostra una schermata
-di setup guidata per collegare un Supabase nel browser:
+Prerequisites: a VPS or home server with Docker and Docker Compose, a domain
+pointing to it, a reverse proxy such as Caddy, and a Supabase project.
 
-1. Crea un progetto Supabase gratuito su [database.new](https://database.new).
-2. Nel **SQL Editor** del progetto esegui `supabase/install.sql`
-   (l'app offre un pulsante per copiarlo).
-3. In Supabase copia **Project URL** da **Settings > Data API** (forma
-   `https://<ref>.supabase.co`, senza `/rest/v1/`) e la chiave pubblica da
-   **Settings > API Keys**: **Publishable key** (`sb_publishable_...`) oppure
-   legacy **anon public**. Incollali nel setup. Non usare mai la
-   `service_role` o una chiave `sb_secret_...`.
-4. Premi **Testa connessione**: l'app verifica progetto, chiave e tabelle,
-   poi salva la configurazione solo nel browser (localStorage).
+1. Create a Supabase project and run `supabase/install.sql` in its
+   **SQL Editor**. The script is idempotent: re-running it upgrades an
+   existing installation without deleting data.
+2. Clone this repository on the server and copy `.env.example` to `.env`
+   next to `docker-compose.yml`.
+3. In `.env`, set:
+   - `SUPABASE_URL`: Settings → Data API, in the form
+     `https://<project-ref>.supabase.co` (without `/rest/v1/`).
+   - `SUPABASE_PUBLISHABLE_KEY`: Settings → API Keys, the Publishable key
+     (`sb_publishable_...`) or the legacy anon public key. **Never** use a
+     `service_role` or `sb_secret_...` key here: the container refuses to
+     publish a secret key.
+   - Optionally `PHARMAHOME_INSTANCE_NAME`,
+     `PHARMAHOME_ALLOW_SIGNUPS` (`true`/`false`) and
+     `PHARMAHOME_HOSTED_MODE` (`true` if you host other families).
+4. Start the instance:
 
-Per cambiare o scollegare il database del browser: menu impostazioni >
-**Cambia database**, oppure apri l'app con `?setup=1`. Se l'istanza è
-configurata lato server, quella configurazione ha precedenza e il cambio
-database nel browser non è proposto.
+   ```bash
+   docker compose up -d --build
+   ```
 
-## Catalogo farmaci AIFA e scansione barcode (facoltativo)
+   At startup the container generates the public browser configuration from
+   the environment, so every browser — including private windows and family
+   members' phones — opens the same instance and goes straight to login.
+   To change database later, edit `.env` and restart the container; no
+   rebuild is needed.
+5. In Supabase Authentication settings, set Site URL and Redirect URLs to
+   your app domain, and choose your email-confirmation policy.
+6. Open the site in a private window: you should reach the login page in
+   English, with no database wizard. Register the first account, create a
+   cabinet and invite family members.
 
-Dopo aver eseguito `supabase/install.sql`, puoi importare il catalogo
-ufficiale AIFA delle confezioni (~160.000 confezioni, CSV da ~79 MB) nella
-tabella `aifa_medicines` del tuo progetto. Serve per riconoscere il farmaco
-dalla scansione e per i suggerimenti mentre scrivi il nome; senza import
-l'app funziona lo stesso con inserimento manuale (la scansione precompila
-comunque codice AIC, lotto e scadenza letti dal codice).
+Configuration precedence: **server environment > guided browser setup >
+build-time** `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`.
 
-Dal terminale, nella cartella del progetto:
+### Inviting family members
 
-```bash
-SUPABASE_URL=https://<ref>.supabase.co \
-SUPABASE_SERVICE_ROLE_KEY=<service_role> \
-npm run import:aifa
-```
+Send them the site link (in the app: member management → **Copy site
+link**). They register with a username, tell it to you, and you add them to
+the cabinet from member management. From then on they see the same
+medicines. For a closed family instance, register everyone first, then set
+`PHARMAHOME_ALLOW_SIGNUPS=false` **and** disable sign-ups in Supabase
+Authentication: the UI flag alone is not a security control.
 
-La chiave `service_role` (o `sb_secret_...`, Supabase > Settings > API
-Keys) bypassa le protezioni del database: usala **solo in questo comando da
-terminale**, mai nel browser e mai committata. Lo script è idempotente
-(upsert per codice AIC): rieseguirlo aggiorna il catalogo. AIFA dichiara un
-aggiornamento quotidiano della fonte: un refresh periodico (es. mensile) è
-consigliato. Opzioni utili: `--dry-run` (prova senza scrivere),
-`--limit N`, `--file <path>` (CSV già scaricato), `--url <url>`.
+### Reverse proxy example (Caddy)
 
-Note sui codici:
-
-- Il **GTIN non contiene il codice AIC**: da un EAN-13 retail non si può
-  risalire al farmaco. L'AIC si legge dal bollino farmaceutico (Code 32 o
-  in chiaro `A` + 9 cifre) e dal nuovo **DataMatrix GS1** (DM 6/3/2025,
-  obbligatorio dal 9/2/2027), dove è l'Application Identifier **716**;
-  dallo stesso DataMatrix l'app legge anche lotto (AI 10) e scadenza
-  (AI 17). Il numero seriale (AI 21) non viene mai salvato.
-- Se il catalogo non è importato, o l'AIC non è nel catalogo, l'app lo
-  segnala e precompila comunque AIC/lotto/scadenza: nome e descrizione si
-  inseriscono a mano.
-- Aggiornamento di un'installazione esistente: riesegui
-  `supabase/install.sql` (idempotente, aggiunge tabella e colonne senza
-  toccare i dati), poi l'import qui sopra.
-
-Dal catalogo, il campo "A cosa serve?" viene precompilato con la classe
-terapeutica ricavata dal codice ATC (classificazione OMS, nomi italiani
-dei gruppi come usati da AIFA; tabella statica in `services/atc.ts`) più
-il principio attivo, sempre modificabile: non è l'indicazione ufficiale,
-per la quale dal form e dalla scheda farmaco si apre il foglietto
-illustrativo AIFA (campo LINK_FI del catalogo, solo URL HTTPS su domini
-AIFA).
-
-Attribuzione: dati del catalogo da
-[AIFA — Agenzia Italiana del Farmaco](https://www.aifa.gov.it),
-fonte <https://drive.aifa.gov.it/farmaci/confezioni_fornitura.csv>,
-licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.it).
-
-## Multi-catalogo internazionale
-
-Più cataloghi possono essere attivi insieme e aggiunti **in un secondo
-momento senza reinstallare**: riesegui `supabase/install.sql` (idempotente,
-migra i dati AIFA esistenti nel modello generico senza cancellarli) e
-lancia lo script di import del nuovo catalogo dal terminale. In app:
-impostazioni > **Cataloghi farmaci** per vedere gli installati e scegliere
-quali usare nella ricerca. Ogni farmaco salvato ricorda catalogo, paese e
-codice nazionale di origine; l'autocomplete cerca in tutti i cataloghi
-attivi e mostra il paese accanto a ogni risultato.
-
-| Catalogo | Fonte | Licenza | Import | Note |
-|---|---|---|---|---|
-| IT-AIFA | [AIFA confezioni](https://drive.aifa.gov.it/farmaci/confezioni_fornitura.csv) ~160.000 confezioni | CC BY 4.0 | `npm run import:aifa` | AIC, bollino Code 32, DataMatrix AI 716 |
-| EU-EMA | [EMA JSON](https://www.ema.europa.eu/en/documents/report/medicines-output-medicines_json-report_en.json) ~1.570 umani autorizzati | © EMA, attribuzione | `npm run import:ema` | Solo procedura centralizzata: nome, principio attivo, ATC, indicazione, link EPAR. Nessun GTIN/codice nazionale: complemento ai nazionali |
-| US-FDA | [openFDA NDC](https://open.fda.gov/apis/drug/ndc/) bulk ~139.000 prodotti | CC0 | `npm run import:us-fda` | NDC per confezione; barcode UPC-A (number system 3) convertito in candidati NDC |
-| RU-GRLS | [Registro statale](https://grls.rosminzdrav.ru/) | nessun bulk aperto verificato | — | Solo manuale + GS1, vedi sotto |
-
-Scansione instradata per formato: Code 32/AIC → Italia, UPC-A/NDC → USA,
-DataMatrix GS1 → scadenza (AI 17) e lotto (AI 10) universali in ogni
-paese, più codice nazionale (AI 716 in Italia) o GTIN cercati nei
-cataloghi attivi. Il seriale (AI 21) non viene mai salvato.
-
-**Russia**: alla verifica del 22/12/2026 non esiste un equivalente russo
-del catalogo AIFA: l'open data ufficiale GRLS è fermo al 2017, nessuna API
-o download corrente documentati, e le schede GRLS non contengono GTIN.
-I farmaci russi si aggiungono quindi a mano (paese di origine "Russia" nel
-form). Attenzione al DataMatrix Chestny ZNAK: contiene solo GTIN (AI 01) e
-seriale (AI 21), più chiave/crypto (AI 91/92, mai salvati); scadenza e
-lotto NON sono codificati, sono stampati in chiaro e vanno inseriti a
-mano. Se una fonte ufficiale praticabile emergerà, si aggiunge come gli
-altri cataloghi, senza cambiare schema.
-
-### Aggiungere un catalogo paese (guida contributori)
-
-1. Verifica la fonte ufficiale: URL bulk/API, licenza di riuso, campi,
-   codice nazionale e suo rapporto con il barcode sulla confezione.
-   Niente scraping senza licenza chiara.
-2. Scrivi `scripts/import-<paese>.mjs` sul modello di `import-ema.mjs`:
-   scarica, mappa su `catalog_medicines` (catalog_id, country_code,
-   national_code, name, description, form, active_ingredient, holder,
-   codice_atc, supply, leaflet_url, info_url, status, gtin, extra),
-   registra il catalogo in `installed_catalogs` con
-   `scripts/catalog-common.mjs`. Chiave service_role solo da terminale.
-3. Aggiungi la definizione in `CATALOG_DEFINITIONS`
-   (`services/catalogs.ts`) e, se il barcode ha un formato nazionale,
-   il parsing/instradamento in `services/barcode.ts` con test.
-4. Documenta fonte, licenza e attribuzione qui e nel setup guidato.
-
-Roadmap: cataloghi nazionali europei aggiuntivi (es. Francia BDPM,
-Regno Unito dm+d), arricchimento EMA con foglietti in italiano dal JSON
-documenti EPAR, refresh periodico automatico degli import.
-
-## Avvio locale
-
-Prerequisiti: Node.js.
-
-```bash
-npm install
-npm run dev
-```
-
-Poi segui il setup guidato nel browser.
-
-## Deploy su VPS (Docker + Caddy)
-
-Esempio su VPS Hostinger o equivalente: clona la repo, crea il progetto
-Supabase ed esegui `supabase/install.sql`, copia `.env.example` in `.env`
-con URL e chiave publishable del tuo progetto, poi:
-
-```bash
-docker compose up -d --build
-```
-
-Verifica: apri il sito in finestra anonima. Devi arrivare diretto al login
-(in inglese di default), senza wizard di connessione database. Poi registra
-il primo account, crea la casa e invita i familiari con il link del sito.
-
-Il `docker-compose.yml` non pubblica porte: il container sta sulla rete
-Docker esterna `shared-network`, la stessa del reverse proxy Caddy.
-Esempio di blocco Caddy con basic auth e header di sicurezza (sostituisci
-dominio e hash; genera l'hash con `caddy hash-password`, non committarlo):
+The Compose file publishes no ports: the container joins the external Docker
+network `shared-network`, shared with the reverse proxy. Example Caddy block
+with basic auth and security headers (replace the domain and hash; generate
+the hash with `caddy hash-password` and never commit it):
 
 ```caddyfile
 pharmahome.example.com {
         basic_auth {
-                dario <hash-bcrypt>
+                admin <bcrypt-hash>
         }
         header {
                 Strict-Transport-Security "max-age=31536000; includeSubDomains"
@@ -221,24 +116,153 @@ pharmahome.example.com {
 }
 ```
 
-Nota: gli header vanno in un blocco immediato, senza `defer` e senza
-cancellazioni nello stesso blocco, altrimenti non compaiono sulla risposta
-401 della basic auth.
+Keep the security headers in an immediate block, without `defer` and without
+deletions in the same block, otherwise they are missing from the basic-auth
+401 response. `Permissions-Policy` must keep `camera=(self)`: with
+`camera=()` the browser blocks barcode scanning and package photos even
+after the user grants permission. The same value is already set in the
+container's `nginx.conf`; keep them aligned.
 
-Attenzione a `Permissions-Policy`: deve restare `camera=(self)`. Con
-`camera=()` il browser blocca la fotocamera dell'app (scansione barcode e
-foto confezione) anche se l'utente concede il permesso; se Caddy e
-nginx impostano entrambi l'header, vince il valore più restrittivo. Lo
-stesso valore è già in `nginx.conf` nel container: tienili allineati.
+## Guided setup fallback (no server configuration)
 
-Ricordati anche, nella dashboard Supabase del progetto collegato:
-Authentication > URL Configuration con Site URL e Redirect URLs sul dominio
-dell'app, e conferma email secondo le tue preferenze.
+Without server configuration, first launch shows a guided setup to connect a
+Supabase project in the browser:
 
-## Sicurezza
+1. Create a free Supabase project at [database.new](https://database.new).
+2. Run `supabase/install.sql` in the **SQL Editor** (the app offers a copy
+   button).
+3. Copy **Project URL** from **Settings → Data API** and the public key from
+   **Settings → API Keys** (Publishable or legacy anon public). Never paste
+   a `service_role` or `sb_secret_...` key.
+4. Press **Test connection**: the app checks project, key and tables, then
+   saves the configuration only in that browser (`localStorage`).
 
-Vedi `SECURITY_ALERT.md` per lo stato delle correzioni e i passi manuali
-ancora aperti prima di una pubblicazione. Lo script
-`supabase/install.sql` è stato collaudato su staging il 22/12/2026
-(setup guidato, registrazione, casa, farmaco, invito); la sezione
-catalogo AIFA/barcode va ricollaudata su staging prima dell'uso reale.
+To change or disconnect the browser database: settings → **Change
+database**, or open the app with `?setup=1`. A server-configured instance
+takes precedence and does not offer browser database switching.
+
+## Medicine catalogs
+
+Catalogs are optional. Without them the app works with manual entry, and
+scanning still pre-fills the codes, lot and expiry read from the package.
+Import each catalog from a terminal, after running `install.sql`:
+
+```bash
+SUPABASE_URL=https://<project-ref>.supabase.co \
+SUPABASE_SERVICE_ROLE_KEY=<service_role> \
+npm run import:aifa    # Italy AIFA, ~160,000 packages
+npm run import:ema     # Europe EMA, centrally authorised medicines
+npm run import:us-fda  # USA openFDA NDC
+```
+
+The `service_role` / `sb_secret_...` key bypasses database protections: use
+it **only in that terminal command**, never in the browser and never
+committed. Imports are idempotent (upsert by national code); re-run them to
+refresh. AIFA updates its source daily, so a periodic refresh (for example
+monthly) is recommended. AIFA import options: `--dry-run`, `--limit N`,
+`--file <path>`, `--url <url>`.
+
+Catalogs can be added later without reinstalling: re-run
+`supabase/install.sql`, run the new catalog import, then choose active
+catalogs in settings → **Medicine catalogs**.
+
+| Catalog | Source | Licence | Notes |
+|---|---|---|---|
+| IT-AIFA | [AIFA packages CSV](https://drive.aifa.gov.it/farmaci/confezioni_fornitura.csv), ~160,000 packages | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | AIC code, Code 32 bollino, DataMatrix AI 716, official leaflet links |
+| EU-EMA | [EMA medicines JSON](https://www.ema.europa.eu/en/documents/report/medicines-output-medicines_json-report_en.json), ~1,570 authorised human medicines | © EMA, attribution required | Centrally authorised medicines only: name, active substance, ATC, indication, EPAR link. No GTIN/national code; complements national catalogs |
+| US-FDA | [openFDA NDC bulk data](https://open.fda.gov/apis/drug/ndc/), ~139,000 products | CC0 | Package NDC; UPC-A barcodes (number system 3) converted to NDC candidates |
+| RU-GRLS | [Russian state register](https://grls.rosminzdrav.ru/) | No verified open bulk dataset | Manual entry only, see below |
+
+Attribution: Italian catalog data from
+[AIFA — Agenzia Italiana del Farmaco](https://www.aifa.gov.it); European
+data from the European Medicines Agency (EMA); US data from openFDA / FDA.
+Catalog datasets are downloaded by the operator and are not redistributed
+in this repository.
+
+### Barcode notes
+
+- The Italian **GTIN does not contain the AIC code**: an EAN-13 alone cannot
+  identify the medicine. The AIC is read from the pharmaceutical bollino
+  (Code 32, or `A` + 9 digits) and from the GS1 DataMatrix (Application
+  Identifier **716**, per DM 6/3/2025, mandatory from 9/2/2027), which also
+  carries lot (AI 10) and expiry (AI 17). The serial number (AI 21) is
+  never saved.
+- Scanning is routed by format: Code 32/AIC → Italy, UPC-A/NDC → USA, GS1
+  DataMatrix → expiry and lot in every country, plus national code or GTIN
+  looked up in the active catalogs.
+- **Russia**: as verified in December 2026 there is no Russian equivalent of
+  the AIFA catalog: official GRLS open data stops at 2017, with no
+  documented current API/download and no GTIN in register entries. Russian
+  medicines are added manually with country of origin “Russia”. The Chestny
+  ZNAK DataMatrix contains only GTIN (AI 01) and serial (AI 21), plus
+  key/crypto data (AI 91/92, never saved); expiry and lot are printed in
+  plain text and must be entered manually.
+- The “What is it for?” field is pre-filled with the ATC therapeutic class
+  (WHO classification) plus active ingredient, in the interface language,
+  and remains editable. It is not the official indication; use the official
+  leaflet link when available.
+
+## Local development
+
+Prerequisites: Node.js.
+
+```bash
+npm ci
+npm test
+npm run build
+npm run dev
+```
+
+Then follow the guided setup in the browser, or set build-time
+`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` for local development only.
+
+## Security and privacy
+
+- Data lives in the operator's Supabase project. Row Level Security limits
+  cabinets, medicines and disposal history to cabinet members; catalogs are
+  read-only for authenticated users and writable only by terminal imports.
+- The publishable/anon key is public by design and reaches the browser;
+  data security depends on the RLS policies in `supabase/install.sql`.
+  Secret keys are rejected by both the container entrypoint and the client.
+- Never commit `.env` files, `service_role`/`sb_secret_...` keys, personal
+  API keys or passwords. `VITE_*` variables end up in the browser bundle:
+  treat them as public.
+- Medicines in a cabinet are health data. If you host other families, you
+  become responsible for their data: read [docs/HOSTED.md](docs/HOSTED.md)
+  and adapt privacy notice, terms, backups, retention and incident process
+  to your jurisdiction before opening sign-ups. The in-app legal texts are a
+  template, not legal advice.
+- Report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
+
+Known limitations before a wider hosted launch: invitations are added by
+username without an acceptance step, account deletion is not yet complete
+end-to-end, package photos are stored as base64 in the database instead of
+private object storage, and Tailwind is still loaded from a CDN (a compiled
+build and a Content-Security-Policy are planned).
+
+## Roadmap
+
+- Additional European national catalogs (for example France BDPM, UK dm+d)
+  and a contributor guide for adding a country catalog: see
+  [CONTRIBUTING.md](CONTRIBUTING.md).
+- Invitations with acceptance, complete account deletion, private photo
+  storage with signed URLs.
+- Compiled Tailwind, Content-Security-Policy, expiry notifications.
+- Automatic periodic catalog refresh and EMA leaflet enrichment.
+
+## Contributing
+
+Issues and pull requests are welcome. Please read
+[CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md). Adding a country catalog is the most
+valuable contribution: verify an official source and its reuse licence
+first — no scraping without a clear licence.
+
+## Licence
+
+Copyright (C) 2026 Dario (appificium) and PharmaHome contributors.
+
+PharmaHome is free software under the **GNU Affero General Public License
+version 3 only** (AGPL-3.0-only). See [LICENSE](LICENSE). If you run a
+modified version as a network service, the AGPL requires you to offer its
+corresponding source code to the users of that service.
