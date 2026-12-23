@@ -59,7 +59,7 @@ const MedicineCard: React.FC<MedicineCardProps> = ({ medicine, onDelete, onUpdat
                     <div className="flex justify-between items-start">
                         <div className="flex items-center gap-2 truncate">
                             {medicine.countryCode && (
-                                <span className="flex-shrink-0 text-[10px] font-bold bg-teal-100 text-teal-800 rounded px-1 py-0.5">{medicine.countryCode}</span>
+                                <span className="flex-shrink-0 text-[10px] font-bold bg-teal-100 text-teal-800 rounded px-1 py-0.5" title={t(`countries.${medicine.countryCode}`, { defaultValue: medicine.countryCode })}>{medicine.countryCode}</span>
                             )}
                             <h3 className="text-lg font-bold text-gray-800 leading-tight truncate">{medicine.name}</h3>
                             {medicine.isPediatric && (
@@ -125,6 +125,7 @@ const MedicineCard: React.FC<MedicineCardProps> = ({ medicine, onDelete, onUpdat
                     <div className="flex items-center gap-1 bg-gray-50 rounded-lg p-0.5 border border-gray-100 shadow-sm">
                         <button
                             onClick={() => handleQuantityChange(-1)}
+                            aria-label={t('medicine_card.decrease_quantity')}
                             className="p-1 hover:bg-white hover:shadow-sm rounded-md text-gray-500 hover:text-red-500 transition-all disabled:opacity-30"
                             disabled={medicine.quantity <= 0}
                         >
@@ -135,6 +136,7 @@ const MedicineCard: React.FC<MedicineCardProps> = ({ medicine, onDelete, onUpdat
                         </span>
                         <button
                             onClick={() => handleQuantityChange(1)}
+                            aria-label={t('medicine_card.increase_quantity')}
                             className="p-1 hover:bg-white hover:shadow-sm rounded-md text-gray-500 hover:text-teal-600 transition-all"
                         >
                             <Plus size={14} />

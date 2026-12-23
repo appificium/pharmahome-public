@@ -17,7 +17,7 @@ interface AddMedicineFormProps {
 }
 
 const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, onUpdate, onCancel, isEditing = false }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [name, setName] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
   const [description, setDescription] = useState('');
@@ -34,8 +34,8 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
   const [codiceAtc, setCodiceAtc] = useState('');
   const [linkFi, setLinkFi] = useState('');
   const [scanOpen, setScanOpen] = useState(false);
-  const [scanMessage, setScanMessage] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
-  const [catalogNotice, setCatalogNotice] = useState('');
+  const [scanMessage, setScanMessage] = useState<{ kind: 'info' | 'error'; messageKey: string; messageParams?: Record<string, string> } | null>(null);
+  const [catalogNotice, setCatalogNotice] = useState(''); // chiave i18n, '' = nessun avviso
 
   const [suggestions, setSuggestions] = useState<CatalogMedicine[]>([]);
   const [catalogId, setCatalogId] = useState('');
@@ -79,9 +79,9 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
         if (cancelled) return;
         setSuggestions(result.medicines);
         if (!result.catalogAvailable) {
-          setCatalogNotice('Cataloghi non disponibili: riesegui supabase/install.sql e importa almeno un catalogo (vedi README), oppure inserisci i dati a mano.');
+          setCatalogNotice('medicine_form.catalog_unavailable');
         } else if (result.catalogEmpty) {
-          setCatalogNotice('Nessun catalogo importato: importa AIFA, EMA o USA dal terminale (vedi README), oppure inserisci i dati a mano.');
+          setCatalogNotice('medicine_form.catalog_empty');
         } else {
           setCatalogNotice('');
         }
@@ -126,7 +126,7 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
     if (item.catalogId === 'IT-AIFA') setAic(item.nationalCode);
     setCodiceAtc(item.codiceAtc || '');
     setLinkFi(safeLeafletUrl(item.leafletUrl) || item.infoUrl || '');
-    setDescription((current) => current.trim() ? current : catalogMedicineDescription(item));
+    setDescription((current) => current.trim() ? current : catalogMedicineDescription(item, i18n.language as any));
     setShowSuggestions(false);
     setSuggestions([]);
   };
@@ -138,7 +138,7 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
     setScanOpen(false);
     const parsed = parseBarcode(rawText);
     if (parsed.format === 'unknown') {
-      setScanMessage({ kind: 'error', text: 'Codice non riconosciuto: riprova con DataMatrix, bollino o codice a barre, oppure compila a mano.' });
+      setScanMessage({ kind: 'error', messageKey: 'medicine_form.scan_unrecognized' });
       return;
     }
     if (parsed.aic) setAic(parsed.aic);
@@ -164,11 +164,18 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
     if (medicine) {
       applyCatalogMedicine(medicine);
       const def = catalogDefinition(medicine.catalogId);
-      setScanMessage({ kind: 'info', text: `Farmaco riconosciuto (${def?.countryLabel ?? medicine.countryCode} · ${medicine.catalogId}): controlla i dati e completa quantità e posizione.` });
+      setScanMessage({
+        kind: 'info',
+        messageKey: 'medicine_form.scan_recognized',
+        messageParams: {
+          country: t(`countries.${medicine.countryCode}`, { defaultValue: def?.countryLabel ?? medicine.countryCode }),
+          catalog: medicine.catalogId,
+        },
+      });
     } else {
       setScanMessage({
         kind: 'info',
-        text: 'Codice letto: ho precompilato codice, lotto e scadenza se presenti. Farmaco non trovato nei cataloghi attivi: cerca il nome qui sopra o compila a mano (per farmaci russi/esteri senza catalogo è normale).',
+        messageKey: 'medicine_form.scan_code_read_not_found',
       });
     }
   };
@@ -178,17 +185,17 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
 
     // Input validation
     if (name.length > 200) {
-      alert(t('medicine_form.name_too_long') || 'Nome troppo lungo (max 200 caratteri)');
+      alert(t('medicine_form.name_too_long'));
       return;
     }
 
     if (description.length > 500) {
-      alert(t('medicine_form.description_too_long') || 'Descrizione troppo lunga (max 500 caratteri)');
+      alert(t('medicine_form.description_too_long'));
       return;
     }
 
     if (quantity < 0) {
-      alert(t('medicine_form.quantity_negative') || 'La quantità non può essere negativa');
+      alert(t('medicine_form.quantity_negative'));
       return;
     }
 
@@ -205,13 +212,13 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
     }
 
     if (quantity > 10000) {
-      alert(t('medicine_form.quantity_too_high') || 'Quantità troppo alta (max 10000)');
+      alert(t('medicine_form.quantity_too_high'));
       return;
     }
 
     // Warn if expiry date is in the past
     if (expiryDate && new Date(expiryDate) < new Date()) {
-      if (!confirm(t('medicine_form.expiry_past_confirm') || 'La data di scadenza è nel passato. Continuare?')) {
+      if (!confirm(t('medicine_form.expiry_past_confirm'))) {
         return;
       }
     }
@@ -266,7 +273,7 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
               className={`w-32 h-32 rounded-xl border-2 border-dashed flex items-center justify-center overflow-hidden bg-gray-50 ${!image ? 'border-gray-300' : 'border-teal-500'}`}
             >
               {image ? (
-                <img src={`data:image/jpeg;base64,${image}`} alt="Anteprima" className="w-full h-full object-cover" />
+                <img src={`data:image/jpeg;base64,${image}`} alt={t('medicine_form.photo_preview_alt')} className="w-full h-full object-cover" />
               ) : (
                 <div className="text-center text-gray-400">
                   <ImagePlus size={32} className="mx-auto mb-1" />
@@ -324,7 +331,7 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
                 : 'bg-teal-50 border-teal-200 text-teal-800'
             }`}
           >
-            {scanMessage.text}
+            {t(scanMessage.messageKey, scanMessage.messageParams)}
           </p>
         )}
 
@@ -356,7 +363,7 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
                   className="w-full text-left px-4 py-3 hover:bg-teal-50 transition-colors border-b border-gray-50 last:border-0"
                   onClick={() => applyCatalogMedicine(item)}
                 >
-                  <div className="font-bold text-gray-800"><span className="text-[10px] align-middle bg-teal-100 text-teal-800 rounded px-1 py-0.5 mr-1">{item.countryCode}</span>{item.name}</div>
+                  <div className="font-bold text-gray-800"><span className="text-[10px] align-middle bg-teal-100 text-teal-800 rounded px-1 py-0.5 mr-1" title={t(`countries.${item.countryCode}`, { defaultValue: item.countryCode })}>{item.countryCode}</span>{item.name}</div>
                   {(item.description || item.activeIngredient) && (
                     <div className="text-xs text-gray-500">
                       {[item.description, item.activeIngredient].filter(Boolean).join(' · ')}
@@ -370,19 +377,19 @@ const AddMedicineForm: React.FC<AddMedicineFormProps> = ({ initialData, onSave, 
         </div>
 
         {catalogNotice && showSuggestions && (
-          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{catalogNotice}</p>
+          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{t(catalogNotice)}</p>
         )}
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Paese di origine</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('medicine_form.country_origin')}</label>
           <select className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none bg-white text-sm"
             value={countryCode} onChange={(e) => setCountryCode(e.target.value)}>
-            <option value="">Non specificato</option>
-            <option value="IT">Italia</option>
-            <option value="EU">Europa (EMA)</option>
-            <option value="US">USA</option>
-            <option value="RU">Russia</option>
-            <option value="XX">Altro paese</option>
+            <option value="">{t('medicine_form.country_unspecified')}</option>
+            <option value="IT">{t('countries.IT')}</option>
+            <option value="EU">{t('countries.EU')}</option>
+            <option value="US">{t('countries.US')}</option>
+            <option value="RU">{t('countries.RU')}</option>
+            <option value="XX">{t('countries.XX')}</option>
           </select>
         </div>
 
