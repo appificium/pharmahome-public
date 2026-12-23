@@ -13,6 +13,7 @@ import SetupWizard from './components/SetupWizard';
 import { Plus, Search, ScanBarcode, Pill, AlertCircle, Filter, LogOut, Users, ArrowLeft, UserPlus, Download, Lock, Trash2, BarChart3, Clock } from 'lucide-react';
 
 import { supabase, isSupabaseConfigured } from './services/supabaseClient';
+import { instanceConfig } from './services/instanceConfig';
 import { requestNotificationPermission, sendLocalNotification } from './services/notifications';
 import { useTranslation } from 'react-i18next';
 import { RemovalReason, WasteRecord } from './types';
@@ -66,6 +67,7 @@ const App: React.FC = () => {
   const [isAddMemberOpen, setIsAddMemberOpen] = useState(false);
   const [memberUsername, setMemberUsername] = useState('');
   const [houseMembers, setHouseMembers] = useState<{ userId: string, username: string }[]>([]);
+  const [inviteLinkCopied, setInviteLinkCopied] = useState(false);
 
   // Password Reset Flow
   const [isResettingPassword, setIsResettingPassword] = useState(false);
@@ -391,7 +393,7 @@ const App: React.FC = () => {
               <Pill size={24} />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-gray-800 leading-none">PharmaHome</h1>
+              <h1 className="text-xl font-bold tracking-tight text-gray-800 leading-none">{instanceConfig.instanceName}</h1>
               <p className="text-xs text-teal-600 font-medium">{selectedHouse.name}</p>
             </div>
           </div>
@@ -461,6 +463,21 @@ const App: React.FC = () => {
             </div>
 
             <div className="border-t border-gray-100 pt-3">
+              <p className="text-sm font-semibold text-gray-700">{t('app.invite_family_title')}</p>
+              <p className="text-xs text-gray-500 mt-1 mb-2">{t('app.invite_family_body')}</p>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(window.location.origin + window.location.pathname);
+                    setInviteLinkCopied(true);
+                    window.setTimeout(() => setInviteLinkCopied(false), 2500);
+                  } catch { /* clipboard unavailable */ }
+                }}
+                className="mb-3 px-3 py-2 rounded-lg border border-teal-200 text-teal-700 text-sm font-medium hover:bg-teal-50"
+              >
+                {inviteLinkCopied ? t('app.invite_link_copied') : t('app.copy_invite_link')}
+              </button>
               <p className="text-xs text-gray-500 mb-2">{t('app.add_member')}</p>
               <form onSubmit={handleAddMember} className="flex gap-2">
                 <div className="flex-1 min-w-0 relative">
