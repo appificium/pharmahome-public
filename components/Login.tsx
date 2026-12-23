@@ -4,6 +4,8 @@ import LegalModal, { LegalDocType } from './LegalModal'; // Import
 
 import { signUpUser, signInUser, resetPasswordRequest } from '../services/storage';
 import { Pill, Lock, User as UserIcon, AlertCircle, Languages } from 'lucide-react';
+import { instanceConfig } from '../services/instanceConfig';
+import { isServerManagedConfig } from '../services/supabaseClient';
 
 interface LoginProps {
   onLogin: (userId: string) => void;
@@ -39,7 +41,7 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
         const { error: resetError } = await resetPasswordRequest(email);
         if (resetError) throw resetError;
         setResetSent(true);
-      } else if (isSignUp) {
+      } else if (isSignUp && instanceConfig.allowSignups) {
         // Sign Up
         if (!username.trim()) {
           setError(t('login.username_required'));
@@ -94,7 +96,7 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
           <div className="p-4 bg-teal-100 rounded-2xl text-teal-600 mb-4">
             <Pill size={40} />
           </div>
-          <h1 className="text-3xl font-bold text-gray-800">PharmaHome</h1>
+          <h1 className="text-3xl font-bold text-gray-800">{instanceConfig.instanceName}</h1>
           <p className="text-gray-500 mt-2">
             {isForgotPassword
               ? t('login.subtitle_reset')
@@ -124,6 +126,12 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
               <div className="bg-red-50 border border-red-100 text-red-600 px-4 py-3 rounded-xl flex items-center gap-3 text-sm animate-fade-in">
                 <AlertCircle size={18} />
                 {error}
+              </div>
+            )}
+
+            {!instanceConfig.allowSignups && !isForgotPassword && (
+              <div className="bg-amber-50 border border-amber-100 text-amber-800 px-4 py-3 rounded-xl text-sm">
+                {t('login.signups_closed')}
               </div>
             )}
 
@@ -198,6 +206,7 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
           </form>
         )}
 
+        {(instanceConfig.allowSignups || isForgotPassword) && (
         <div className="mt-6 text-center">
           <button
             onClick={() => {
@@ -213,12 +222,14 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
             {isForgotPassword ? t('login.back_to_login') : (isSignUp ? t('login.toggle_have_account') : t('login.toggle_no_account'))}
           </button>
         </div>
+        )}
       </div>
 
       {/* Footer Links */}
       <div className="mt-8 text-center text-xs text-gray-400 flex gap-4 z-10">
+{!isServerManagedConfig && (<>
         <button onClick={() => { window.location.href = `${window.location.pathname}?setup=1`; }} className="hover:text-teal-600 hover:underline">{t('login.change_database')}</button>
-          <span>•</span>
+          <span>•</span></>)}
           <button onClick={() => openLegal('PRIVACY')} className="hover:text-teal-600 hover:underline">{t('house_selection.privacy_policy')}</button>
         <span>•</span>
         <button onClick={() => openLegal('TERMS')} className="hover:text-teal-600 hover:underline">{t('house_selection.terms_of_service')}</button>

@@ -21,7 +21,9 @@ import {
   testSupabaseConnection,
   validateSupabaseConfig,
   type ConnectionTestResult,
+  isServerManagedConfig,
 } from '../services/supabaseClient';
+import { instanceConfig } from '../services/instanceConfig';
 
 interface SetupWizardProps {
   /** true when the user arrives here from "Change database" with an active config */
@@ -106,12 +108,27 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
           <div className="p-4 bg-teal-100 rounded-2xl text-teal-600 mb-4">
             <Pill size={40} />
           </div>
-          <h1 className="text-3xl font-bold text-gray-800">PharmaHome</h1>
+          <h1 className="text-3xl font-bold text-gray-800">{instanceConfig.instanceName}</h1>
           <p className="text-gray-500 mt-2">
             {t('setup.subtitle')}
           </p>
         </div>
 
+        {isServerManagedConfig ? (
+          <div className="text-sm text-gray-700 space-y-4">
+            <div className="bg-teal-50 border border-teal-200 text-teal-900 rounded-xl px-4 py-3">
+              <p className="font-semibold">{t('setup.server_managed_title')}</p>
+              <p className="mt-1">{t('setup.server_managed_body')}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => { window.location.href = window.location.pathname; }}
+              className="w-full py-3 px-4 bg-teal-600 text-white rounded-xl font-bold hover:bg-teal-700"
+            >
+              {t('setup.server_managed_return')}
+            </button>
+          </div>
+        ) : (
         <ol className="space-y-5 text-sm text-gray-700">
           <li className="flex gap-3">
             <span className="flex-none w-7 h-7 rounded-full bg-teal-600 text-white font-bold flex items-center justify-center">1</span>
@@ -261,8 +278,9 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ canCancel = false }) => {
             </div>
           </li>
         </ol>
+        )}
 
-        {(canCancel || supabaseConfig) && (
+        {(!isServerManagedConfig && (canCancel || supabaseConfig)) && (
           <div className="mt-8 pt-5 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3 text-sm">
             {canCancel && (
               <button

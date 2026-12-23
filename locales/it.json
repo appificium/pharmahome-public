@@ -112,7 +112,11 @@
         "password_updated": "Password aggiornata con successo!",
         "password_update_error": "Errore durante l'aggiornamento della password.",
         "updating": "Aggiornamento...",
-        "update_password": "Aggiorna Password"
+        "update_password": "Aggiorna Password",
+        "invite_family_title": "Invita un familiare",
+        "invite_family_body": "Inviagli il link di questo sito. Si registra qui e ti comunica il suo username: aggiungilo qui sopra e vedrà questa casa. Sul suo telefono non serve configurare nessun database.",
+        "copy_invite_link": "Copia link del sito",
+        "invite_link_copied": "Link copiato"
     },
     "medicine_form": {
         "edit_title": "Modifica Farmaco",
@@ -287,7 +291,10 @@
         "catalog_note": "La chiave <strong>service_role</strong> (Settings > API Keys) va usata <strong>solo in quel comando da terminale</strong>, mai incollata qui nel browser. Senza import l'app funziona lo stesso: scansione e inserimento manuale restano disponibili, senza riconoscimento automatico. Dati: AIFA CC BY 4.0, EMA con attribuzione, openFDA CC0.",
         "disconnect_confirm": "Scollegare il database salvato in questo browser? I dati sul tuo Supabase non vengono cancellati.",
         "cancel_and_return": "Annulla e torna all’app",
-        "disconnect_saved": "Scollega database salvato"
+        "disconnect_saved": "Scollega database salvato",
+        "server_managed_title": "Database configurato dal server",
+        "server_managed_body": "Questa istanza usa già il database configurato dall’amministratore, quindi ogni browser apre la stessa PharmaHome. Per usare un altro database cambia le variabili d’ambiente del server e riavvia il container.",
+        "server_managed_return": "Torna a PharmaHome"
     },
     "login": {
         "subtitle_reset": "Reimposta la tua password",
@@ -310,7 +317,8 @@
         "change_database": "Cambia database",
         "username_required": "Username richiesto per la registrazione.",
         "signup_completed_alert": "Registrazione completata! Controlla la tua email per confermare l'account (se richiesto) o accedi.",
-        "auth_error": "Errore durante l'autenticazione."
+        "auth_error": "Errore durante l'autenticazione.",
+        "signups_closed": "Le registrazioni sono chiuse su questa istanza. Chiedi un account all’amministratore."
     },
     "legal": {
         "close": "Chiudi",
