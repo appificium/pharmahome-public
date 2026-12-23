@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import i18n from '../i18n';
 
 export interface SupabaseConfig {
   url: string;
@@ -36,34 +37,34 @@ export function validateSupabaseConfig(rawUrl: string, rawAnonKey: string): Conf
   const anonKey = rawAnonKey.trim();
 
   if (!url || !anonKey) {
-    return { ok: false, message: 'Inserisci sia Project URL sia chiave pubblica (publishable o anon public).' };
+    return { ok: false, message: i18n.t('supabase.missing_url_key') };
   }
 
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
-    return { ok: false, message: 'Project URL non valido: deve iniziare con https:// e finire con .supabase.co.' };
+    return { ok: false, message: i18n.t('supabase.invalid_url_format') };
   }
 
   const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
   if (parsed.protocol !== 'https:' && !(isLocal && parsed.protocol === 'http:')) {
-    return { ok: false, message: 'Project URL non valido: usa l’indirizzo HTTPS del progetto Supabase.' };
+    return { ok: false, message: i18n.t('supabase.invalid_url_https') };
   }
   if (parsed.hostname.includes('placeholder') || anonKey === 'placeholder-key') {
-    return { ok: false, message: 'Questi sono valori di esempio: inserisci URL e chiave del tuo progetto Supabase.' };
+    return { ok: false, message: i18n.t('supabase.placeholder_values') };
   }
   if (!isLocal && !parsed.hostname.endsWith('.supabase.co')) {
     return {
       ok: false,
-      message: 'Project URL non riconosciuto: per Supabase Cloud deve terminare con .supabase.co.',
+      message: i18n.t('supabase.unrecognized_url'),
     };
   }
 
   if (anonKey.startsWith('sb_secret_')) {
     return {
       ok: false,
-      message: 'Hai incollato una chiave segreta: non usarla mai nel browser. Serve la anon public / publishable key.',
+      message: i18n.t('supabase.secret_key'),
     };
   }
 
@@ -71,20 +72,20 @@ export function validateSupabaseConfig(rawUrl: string, rawAnonKey: string): Conf
   if (role === 'service_role') {
     return {
       ok: false,
-      message: 'Hai incollato la service_role key: non usarla mai nel browser. Serve la chiave pubblica (publishable o anon public).',
+      message: i18n.t('supabase.service_role_key'),
     };
   }
   if (role && role !== 'anon') {
-    return { ok: false, message: 'La chiave incollata non è una chiave pubblica (publishable o anon public).' };
+    return { ok: false, message: i18n.t('supabase.not_public_key') };
   }
   if (!anonKey.startsWith('sb_publishable_') && !role) {
     return {
       ok: false,
-      message: 'Chiave non riconosciuta: copia la Publishable key (o la legacy anon public) da Settings > API Keys.',
+      message: i18n.t('supabase.unrecognized_key'),
     };
   }
   if (anonKey.length < 20) {
-    return { ok: false, message: 'Chiave troppo corta: controlla di averla copiata per intero.' };
+    return { ok: false, message: i18n.t('supabase.key_too_short') };
   }
 
   return { ok: true, url, anonKey };
@@ -160,14 +161,14 @@ export async function testSupabaseConnection(
       return {
         ok: false,
         code: 'invalid-key',
-        message: 'Il progetto risponde, ma la chiave non è accettata: ricopia la chiave pubblica (publishable o anon public).',
+        message: i18n.t('supabase.invalid_key'),
       };
     }
     if (!health.ok) {
       return {
         ok: false,
         code: 'unknown',
-        message: `Il progetto Supabase ha risposto con errore ${health.status}. Controlla che sia attivo e riprova.`,
+        message: i18n.t('supabase.http_error', { status: health.status }),
       };
     }
 
@@ -177,7 +178,7 @@ export async function testSupabaseConnection(
     );
 
     if (tables.ok) {
-      return { ok: true, message: 'Connessione riuscita e tabelle PharmaHome trovate.' };
+      return { ok: true, message: i18n.t('supabase.connection_ok') };
     }
 
     const body = await tables.text().catch(() => '');
@@ -189,32 +190,30 @@ export async function testSupabaseConnection(
       return {
         ok: false,
         code: 'tables-missing',
-        message:
-          'Connessione al progetto riuscita, ma le tabelle PharmaHome non esistono ancora: esegui supabase/install.sql nel SQL Editor e riprova.',
+        message: i18n.t('supabase.tables_missing'),
       };
     }
     if (tables.status === 403 || body.toLowerCase().includes('permission denied')) {
       // Le tabelle esistono; l'anonimo non ha privilegi, come previsto dalle RLS.
-      return { ok: true, message: 'Connessione riuscita e tabelle PharmaHome trovate.' };
+      return { ok: true, message: i18n.t('supabase.connection_ok') };
     }
     if (tables.status === 401) {
       return {
         ok: false,
         code: 'invalid-key',
-        message: 'Il progetto risponde, ma la chiave non è accettata: ricopia la chiave pubblica (publishable o anon public).',
+        message: i18n.t('supabase.invalid_key'),
       };
     }
     return {
       ok: false,
       code: 'unknown',
-      message: `Verifica tabelle non riuscita (errore ${tables.status}). Controlla di aver eseguito install.sql e riprova.`,
+      message: i18n.t('supabase.tables_check_failed', { status: tables.status }),
     };
   } catch {
     return {
       ok: false,
       code: 'unreachable',
-      message:
-        'Impossibile raggiungere il progetto: controlla Project URL, connessione internet e che il progetto Supabase non sia in pausa.',
+      message: i18n.t('supabase.unreachable'),
     };
   }
 }

@@ -19,7 +19,7 @@ import { RemovalReason, WasteRecord } from './types';
 import { getWasteRecords, saveWasteRecord } from './services/storage';
 
 const App: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [userId, setUserId] = useState<string | null>(null);
 
   const forceSetup = new URLSearchParams(window.location.search).get('setup') === '1';
@@ -34,7 +34,7 @@ const App: React.FC = () => {
       .catch(err => {
         console.error("Initial Session Error:", err);
         if (err.message === 'Failed to fetch') {
-          alert('Errore di connessione a Supabase. Verifica che il progetto sia attivo e che la tua connessione internet funzioni.');
+          alert(t('app.connection_error'));
         }
       });
 
@@ -98,7 +98,7 @@ const App: React.FC = () => {
       setMedicines(data);
     } catch (error) {
       console.error("Failed to load medicines:", error);
-      alert(t('app.load_medicines_error') || 'Errore nel caricamento dei farmaci');
+      alert(t('app.load_medicines_error'));
     }
   };
 
@@ -175,7 +175,7 @@ const App: React.FC = () => {
       setScannedData(null);
     } catch (error) {
       console.error("Failed to save medicine:", error);
-      alert(t('app.save_error') || 'Errore nel salvataggio del farmaco');
+      alert(t('app.save_error'));
     }
   };
 
@@ -188,7 +188,7 @@ const App: React.FC = () => {
       setEditingMedicine(null);
     } catch (error) {
       console.error("Failed to update medicine:", error);
-      alert(t('app.update_error') || 'Errore nell\'aggiornamento del farmaco');
+      alert(t('app.update_error'));
     }
   };
 
@@ -248,7 +248,7 @@ const App: React.FC = () => {
       countryCode: parsed.catalogId === 'IT-AIFA' ? 'IT' : parsed.catalogId === 'US-FDA' ? 'US' : undefined,
     };
     if (parsed.format === 'unknown') {
-      alert('Codice non riconosciuto: compila i dati a mano o riprova la scansione dal form.');
+      alert(t('app.barcode_unknown'));
     } else {
       let medicine = null;
       if (parsed.catalogId && parsed.nationalCode) {
@@ -263,7 +263,7 @@ const App: React.FC = () => {
       if (!medicine && parsed.gtin) medicine = await getCatalogMedicineByGtin(parsed.gtin);
       if (medicine) {
         base.name = catalogMedicineName(medicine);
-        base.description = catalogMedicineDescription(medicine);
+        base.description = catalogMedicineDescription(medicine, i18n.language as any);
         base.catalogId = medicine.catalogId;
         base.countryCode = medicine.countryCode;
         base.nationalCode = medicine.nationalCode;
@@ -271,7 +271,7 @@ const App: React.FC = () => {
         base.linkFi = medicine.leafletUrl || medicine.infoUrl;
         if (medicine.catalogId === 'IT-AIFA') base.aic = medicine.nationalCode;
       } else {
-        alert('Codice letto: ho precompilato codice, lotto e scadenza se presenti. Farmaco non trovato nei cataloghi attivi: cerca il nome nel form o compila a mano.');
+        alert(t('app.barcode_not_found'));
       }
     }
     setScannedData(base);
@@ -288,7 +288,7 @@ const App: React.FC = () => {
       setMemberUsername('');
       await loadMembers();
     } else {
-      alert("Impossibile aggiungere l'utente. Verifica lo username.");
+      alert(t('app.add_member_error'));
     }
   };
 
@@ -299,7 +299,7 @@ const App: React.FC = () => {
     }
 
     // Generate CSV
-    const headers = ["Nome", "Descrizione", "Scadenza", "Quantità", "Tipo", "Categoria", "Note", "Aggiunto Il"];
+    const headers = [t('app.csv_name'), t('app.csv_description'), t('app.csv_expiry'), t('app.csv_quantity'), t('app.csv_type'), t('app.csv_category'), t('app.csv_notes'), t('app.csv_added_at')];
     const csvContent = [
       headers.join(","),
       ...medicines.map(m => [
@@ -307,10 +307,10 @@ const App: React.FC = () => {
         `"${m.description.replace(/"/g, '""')}"`,
         m.expiryDate,
         m.quantity,
-        m.quantityType,
-        m.category,
+        t(`quantity_types.${m.quantityType}`, { defaultValue: m.quantityType }),
+        t(`categories.${m.category}`, { defaultValue: m.category }),
         m.tags.join("/"),
-        new Date(m.addedAt).toLocaleDateString()
+        new Date(m.addedAt).toLocaleDateString(i18n.language)
       ].join(","))
     ].join("\n");
 
@@ -327,13 +327,13 @@ const App: React.FC = () => {
 
   const handleRemoveMember = async (userIdToRemove: string, usernameToRemove: string) => {
     if (!selectedHouse) return;
-    if (confirm(`Sei sicuro di voler rimuovere ${usernameToRemove} dalla casa?`)) {
+    if (confirm(t('app.remove_member_confirm', { username: usernameToRemove }))) {
       try {
         await removeMemberFromHouse(selectedHouse.id, userIdToRemove);
         await loadMembers();
       } catch (e) {
         console.error("Failed to remove member", e);
-        alert("Errore durante la rimozione del membro.");
+        alert(t('app.remove_member_error'));
       }
     }
   };
@@ -409,7 +409,7 @@ const App: React.FC = () => {
                 if (!isAddMemberOpen) loadMembers();
               }}
               className={`p-2 rounded-full transition-colors ${isAddMemberOpen ? 'bg-teal-50 text-teal-600' : 'text-gray-400 hover:text-teal-600'}`}
-              title="Gestisci membri"
+              title={t('app.manage_members')}
             >
               <Users size={20} />
             </button>
@@ -423,7 +423,7 @@ const App: React.FC = () => {
             >
               <Trash2 size={20} />
             </button>
-            <button onClick={handleLogout} className="text-gray-400 hover:text-red-500 transition-colors p-1">
+            <button onClick={handleLogout} className="text-gray-400 hover:text-red-500 transition-colors p-1" title={t('common.logout')}>
               <LogOut size={20} />
             </button>
           </div>
@@ -443,7 +443,7 @@ const App: React.FC = () => {
                       {member.username.charAt(0).toUpperCase()}
                     </div>
                     <span className="text-sm text-gray-700">{member.username}</span>
-                    {member.userId === selectedHouse.ownerId && <span className="text-[10px] bg-yellow-100 text-yellow-700 px-1 rounded">Admin</span>}
+                    {member.userId === selectedHouse.ownerId && <span className="text-[10px] bg-yellow-100 text-yellow-700 px-1 rounded">{t('app.admin')}</span>}
                   </div>
 
                   {/* Remove Button: Only if current user is owner AND looking at someone else */}
@@ -451,7 +451,7 @@ const App: React.FC = () => {
                     <button
                       onClick={() => handleRemoveMember(member.userId, member.username)}
                       className="text-red-400 hover:text-red-600 px-2"
-                      title="Rimuovi utente"
+                      title={t('app.remove_user')}
                     >
                       &times;
                     </button>
@@ -478,7 +478,7 @@ const App: React.FC = () => {
                   disabled={!memberUsername.trim()}
                   className="px-3 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 disabled:opacity-50"
                 >
-                  Aggiungi
+                  {t('common.add')}
                 </button>
               </form>
             </div>
@@ -501,6 +501,7 @@ const App: React.FC = () => {
               <button
                 onClick={() => setShowFilters(!showFilters)}
                 className={`p-2 rounded-xl transition-colors relative ${showFilters || activeFiltersCount > 0 ? 'bg-teal-100 text-teal-700' : 'bg-gray-100 text-gray-600'}`}
+                title={t('app.filters')}
               >
                 <Filter size={20} />
                 {activeFiltersCount > 0 && (
@@ -520,7 +521,7 @@ const App: React.FC = () => {
                   >
                     <div className="flex items-center gap-2">
                       <AlertCircle size={16} />
-                      Scadenza &lt; 30 giorni
+                      {t('app.filter_expiring_30')}
                     </div>
                     {filterExpiringSoon && <CheckPill />}
                   </button>
@@ -549,7 +550,7 @@ const App: React.FC = () => {
                       }}
                       className="text-xs text-center text-gray-400 hover:text-red-500 underline py-1"
                     >
-                      Resetta filtri
+                      {t('app.reset_filters')}
                     </button>
                   )}
                 </div>
@@ -593,7 +594,7 @@ const App: React.FC = () => {
               </h3>
               {wasteRecords.length === 0 ? (
                 <div className="text-center py-10 text-gray-400 italic text-sm">
-                  Nessun record trovato.
+                  {t('app.no_records')}
                 </div>
               ) : (
                 wasteRecords.map(record => (
@@ -603,7 +604,7 @@ const App: React.FC = () => {
                       <div className="flex items-center gap-2 text-[10px] text-gray-400 mt-0.5">
                         <span className="uppercase font-semibold tracking-wide">{t(`categories.${record.category}`)}</span>
                         <span>•</span>
-                        <span>{new Date(record.removedAt).toLocaleDateString()}</span>
+                        <span>{new Date(record.removedAt).toLocaleDateString(i18n.language)}</span>
                       </div>
                     </div>
                     <div className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${record.reason === RemovalReason.FINISHED ? 'bg-teal-50 text-teal-600' : 'bg-red-50 text-red-600'}`}>
@@ -669,12 +670,12 @@ const App: React.FC = () => {
           />
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-gray-400">
-            <p className="mb-4">Si è verificato un errore nella visualizzazione.</p>
+            <p className="mb-4">{t('app.view_error')}</p>
             <button
               onClick={() => setViewState(ViewState.LIST)}
               className="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700"
             >
-              Torna alla lista
+              {t('app.back_to_list')}
             </button>
           </div>
         )}
@@ -698,7 +699,7 @@ const App: React.FC = () => {
               setViewState(ViewState.ADD);
             }}
             className="p-3 bg-white text-gray-600 rounded-full hover:bg-gray-100 transition-colors"
-            title="Aggiungi manualmente"
+            title={t('app.manual_add')}
           >
             <Plus size={24} />
           </button>
@@ -746,7 +747,7 @@ const App: React.FC = () => {
 
       <footer className="py-8 text-center bg-gray-50 mt-auto">
         <p className="text-[10px] text-gray-400 font-medium uppercase tracking-widest">
-          Prodotto da <span className="text-teal-600 font-bold">Appificium</span>
+          {t('common.made_by')} <span className="text-teal-600 font-bold">Appificium</span>
         </p>
       </footer>
 
@@ -758,31 +759,31 @@ const App: React.FC = () => {
               <div className="p-3 bg-teal-100 rounded-xl text-teal-600 mb-4">
                 <Lock size={32} />
               </div>
-              <h3 className="text-2xl font-bold text-gray-800">Nuova Password</h3>
-              <p className="text-gray-500 text-sm text-center mt-2">Inserisci la tua nuova password per completare il reset.</p>
+              <h3 className="text-2xl font-bold text-gray-800">{t('app.new_password_title')}</h3>
+              <p className="text-gray-500 text-sm text-center mt-2">{t('app.new_password_description')}</p>
             </div>
 
             <form onSubmit={async (e) => {
               e.preventDefault();
               if (newPassword.length < 6) {
-                alert("La password deve essere di almeno 6 caratteri.");
+                alert(t('app.password_too_short'));
                 return;
               }
               setIsResetLoading(true);
               try {
                 const { error } = await updatePassword(newPassword);
                 if (error) throw error;
-                alert("Password aggiornata con successo!");
+                alert(t('app.password_updated'));
                 setIsResettingPassword(false);
                 setNewPassword('');
               } catch (err: any) {
-                alert(err.message || "Errore durante l'aggiornamento della password.");
+                alert(err.message || t('app.password_update_error'));
               } finally {
                 setIsResetLoading(false);
               }
             }} className="space-y-4">
               <div className="space-y-1">
-                <label className="text-sm font-semibold text-gray-700 ml-1">Password</label>
+                <label className="text-sm font-semibold text-gray-700 ml-1">{t('common.password')}</label>
                 <div className="relative">
                   <Lock className="absolute left-3 top-3 text-gray-400" size={20} />
                   <input
@@ -802,14 +803,14 @@ const App: React.FC = () => {
                 disabled={isResetLoading}
                 className="w-full py-3 bg-teal-600 text-white rounded-xl font-bold shadow-lg shadow-teal-600/20 hover:bg-teal-700 active:scale-[0.98] transition-all disabled:opacity-70"
               >
-                {isResetLoading ? 'Aggiornamento...' : 'Aggiorna Password'}
+                {isResetLoading ? t('app.updating') : t('app.update_password')}
               </button>
               <button
                 type="button"
                 onClick={() => setIsResettingPassword(false)}
                 className="w-full py-2 text-gray-400 text-sm hover:text-gray-600 transition-colors"
               >
-                Annulla
+                {t('common.cancel')}
               </button>
             </form>
           </div>
