@@ -1,6 +1,6 @@
 {
   "name": "PharmaHome",
-  "description": "Gestione intelligente dell'armadietto dei medicinali. Tieni traccia di scadenze, utilizzi e inventario.",
+  "description": "Self-hosted family medicine cabinet: medicines, expiry dates, disposal history and barcode scanning, shared with your family.",
   "requestFramePermissions": [
     "camera"
   ]

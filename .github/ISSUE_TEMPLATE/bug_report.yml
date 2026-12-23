@@ -1,0 +1,37 @@
+name: Bug report
+description: Report a problem with PharmaHome
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please use demo data only. Never include real credentials, secret
+        keys, personal data or real medicine data. For vulnerabilities, use
+        private reporting instead (see SECURITY.md).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: PharmaHome version or commit
+      placeholder: v0.1.0 / commit SHA
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser/device, Docker or local dev, catalogs installed
+      placeholder: Chrome on Android, Docker on VPS, IT-AIFA + EU-EMA

@@ -30,3 +30,13 @@ dist-ssr
 
 # Catalogo AIFA scaricato per l'import (79 MB, non committare)
 confezioni_fornitura.csv
+
+# Secrets and local credentials
+*.pem
+*.key
+*.p12
+service-account*.json
+
+# Downloaded catalog datasets (imported into Supabase, not redistributed)
+*.csv.zip
+openfda*.zip

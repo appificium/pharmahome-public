@@ -1,7 +1,7 @@
 {
   "name": "pharmahome",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -29,5 +29,30 @@
     "typescript": "~5.8.2",
     "vite": "^6.2.0",
     "vitest": "^5.1.2"
-  }
+  },
+  "description": "Self-hosted family medicine cabinet: track medicines, expiry dates and disposal history, scan barcodes/DataMatrix, share cabinets with your family. IT/RU/EN, multi-country catalogs (AIFA, EMA, openFDA).",
+  "license": "AGPL-3.0-only",
+  "author": "Dario (appificium)",
+  "homepage": "https://github.com/appificium/pharmahome-public#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/appificium/pharmahome-public.git"
+  },
+  "bugs": {
+    "url": "https://github.com/appificium/pharmahome-public/issues"
+  },
+  "keywords": [
+    "self-hosted",
+    "medicine-cabinet",
+    "supabase",
+    "react",
+    "typescript",
+    "aifa",
+    "barcode-scanner",
+    "datamatrix",
+    "expiry-tracking",
+    "family",
+    "pwa",
+    "i18n"
+  ]
 }
