@@ -1,5 +1,7 @@
 # PharmaHome
 
+[![CI](https://github.com/appificium/pharmahome-public/actions/workflows/ci.yml/badge.svg)](https://github.com/appificium/pharmahome-public/actions/workflows/ci.yml)
+
 **Armadietto dei farmaci familiare self-hosted**: scadenze, storico
 smaltimento, scansione barcode/DataMatrix e condivisione in famiglia.
 Interfaccia in inglese di default, italiano e russo (IT/RU/EN), con

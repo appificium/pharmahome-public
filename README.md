@@ -1,5 +1,7 @@
 # PharmaHome
 
+[![CI](https://github.com/appificium/pharmahome-public/actions/workflows/ci.yml/badge.svg)](https://github.com/appificium/pharmahome-public/actions/workflows/ci.yml)
+
 **Self-hosted family medicine cabinet**: track medicines, expiry dates and
 disposal history, scan barcodes/DataMatrix, and share cabinets with your
 family. English by default, with Italian and Russian interfaces
